@@ -101,6 +101,7 @@ const HELP = `
   --guard                    打開「品質守門」：每一棒實作完跑測試（沒過不能驗收）、標出跨模組修改、找重複程式碼、要求 AI 寫精簡（預設關閉）
   --pipeline                 子代理改用流水線：等的那份做完就馬上開工、每份做完馬上合併，不用一整批等（預設關閉，照原本一批一批）
   --max-per-ai <n>           流水線時，同一個 AI 同時最多開幾份（預設 3；超過的排隊，儀表板會寫原因）
+  --smart-merge              聰明合併：兩份子代理改到同一個檔案時，各改各的地方都放回；改到同一段才算衝突，沒採用的那份存起來給你看（預設關閉）
   --swarm                    蜂群模式：女王照模組派工蜂，每隻只拿自己模組的檔案，做完跑自己的測試和整套回歸（預設關閉）
   --secure                   資安防護：危險指令先停下來問你、拿掉指向專案外面的捷徑、送給 AI 前遮掉金鑰、標出新套件、審查加資安檢查（預設關閉）
     --no-tests               品質守門打開時，不自動跑測試；--test-timeout 300 每個測試最多幾秒
@@ -203,6 +204,7 @@ Options:
   --guard                    Turn on "quality guard": run tests after every build (no sign-off until they pass), flag cross-module changes, find duplicate code, ask for lean code (off by default)
   --pipeline                 Run sub-agents as a pipeline: a part starts as soon as the parts it waits for are done, and each part is merged as soon as it finishes, instead of waiting for a whole wave (off by default)
   --max-per-ai <n>           With --pipeline, how many parts one AI runs at once (default 3; the rest queue, and the dashboard says why)
+  --smart-merge              Smart merge: when two sub-agent parts change the same file, both sets of edits go back; only edits to the same lines count as a conflict, and the part not used is saved for you to see (off by default)
   --swarm                    Swarm mode: the queen sends workers by module; each gets only its module's files, then its own tests and the full regression run (off by default)
   --secure                   Security mode: dangerous commands stop and ask you, links pointing outside the project are removed, keys are hidden before tickets go out, new packages are flagged, the review adds a security check (off by default)
     --no-tests               With the guard on, don't run tests automatically; --test-timeout 300 caps each test in seconds
@@ -299,6 +301,7 @@ try {
       guard: { type: "boolean", default: false },
       pipeline: { type: "boolean", default: false },
       swarm: { type: "boolean", default: false },
+      "smart-merge": { type: "boolean", default: false },
       secure: { type: "boolean", default: false },
       "max-per-ai": { type: "string", default: "3" },
       port: { type: "string", default: "7788" },
@@ -728,6 +731,8 @@ const guardOn = Boolean(v.guard);
 // 子代理流水線（預設關閉）：等的那份做完就開工、每份做完就合併；同一個 AI 同時最多 --max-per-ai 份
 // 蜂群模式（預設關閉）：一定用流水線排程、同一個 AI 最多 SWARM_PER_AI 隻、同時最多 SWARM_MAX 隻；做完一定跑測試
 const swarmOn = Boolean(v.swarm);
+// 聰明合併（預設關閉）：兩份子代理改到同一個檔案時，拿原稿對照、各改各的都放回（像 git merge）；只有改到同一段才算衝突
+const smartOn = Boolean(v["smart-merge"]);
 const pipeOn = Boolean(v.pipeline) || swarmOn;
 const maxPerAi = swarmOn ? Math.min(SWARM_PER_AI, Math.max(1, Number(v["max-per-ai"]) || SWARM_PER_AI)) : Math.max(1, Math.min(8, Number(v["max-per-ai"]) || 3));
 // 資安防護（預設關閉）：危險指令先停下來問你、捷徑不准跑出專案、送出前遮金鑰、新套件標出來、審查加資安檢查
@@ -1146,7 +1151,7 @@ const publicState = () => ({
   acks: Object.fromEntries(ALL_AI.map((n) => [n, Boolean(acks[n])])),
   custom: CUSTOM.map((a) => a.name),
   pauseRequested: status === "running" && isPaused(),
-  swarm: swarmOn || undefined, secure: secureOn || undefined, securityHold: securityHold || undefined,
+  swarm: swarmOn || undefined, smartMerge: smartOn || undefined, secure: secureOn || undefined, securityHold: securityHold || undefined,
   stopping: stopper.signal.aborted && LIVE.has(status),
   notes: notes.map(({ id, text, to, deliveredTo }) => ({ id, text, to, deliveredTo })),
   turns: dashTurns,
@@ -2835,8 +2840,12 @@ async function runWorkers(agent, prompt, subsIn, dt, say, logFile, round, signal
     return { i: k + 1, ok: false, skipped: true, agent: who[k], error: L(`跳過：等的第 ${blocked.join("、")} 份沒做成`, `Skipped: part ${blocked.join(", ")} it waits for didn't finish`) };
   };
   const results = [];
-  const merged = { applied: [], conflicts: [], outside: [] };
-  const addMerged = (m) => { merged.applied.push(...m.applied); merged.conflicts.push(...m.conflicts); merged.outside.push(...m.outside); };
+  const merged = { applied: [], conflicts: [], outside: [], auto: [] };
+  const addMerged = (m) => { merged.applied.push(...m.applied); merged.conflicts.push(...m.conflicts); merged.outside.push(...m.outside); merged.auto.push(...(m.merged || [])); };
+  // 聰明合併：原稿從版本點的檔案庫拿；這一棒誰放回了哪個檔案（流水線一份一份合併也記得）；沒採用的那份存到 .collab/conflicts/第幾棒/
+  const writers = new Map();
+  const conflictDir = path.join(collabDir, "conflicts", `turn-${dt.n}`);
+  const mergeOpts = (base) => (smartOn ? { smart: true, writers, keepDir: conflictDir, baseBuffer: (rel) => journal.readBlobBuffer(base[rel]) } : {});
   if (pipeOn) {
     // 流水線：每一份只等它自己等的那幾份；做完馬上合併回正本，等它的那份就能開工。
     // 同一個 AI 同時最多 maxPerAi 份，多的排隊（儀表板寫原因）。
@@ -2868,11 +2877,11 @@ async function runWorkers(agent, prompt, subsIn, dt, say, logFile, round, signal
         await freeSlot(k);
         if (signal.aborted) return { i: k + 1, ok: false, stopped: true };
         if (deps.length) say(L(`🧬 #${k + 1} 等的 ${deps.map((d) => "#" + d).join("、")} 做完了，馬上開工`, `🧬 #${k + 1}: ${deps.map((d) => "#" + d).join(", ")} done, starting now`), "dim");
-        const base = snapshot(workspace);
+        const base = snapshot(workspace, smartOn ? journal.blobDir : undefined);
         let r;
         try { r = await runOne(subs[k], k); } finally { releaseSlot(k); }
         // 做完就合併（一次合併一份，免得互相蓋掉）
-        mergeChain = mergeChain.then(async () => { if (!signal.aborted) { addMerged(mergeBack(workspace, [r], base)); await moduleTest(k); } });
+        mergeChain = mergeChain.then(async () => { if (!signal.aborted) { addMerged(mergeBack(workspace, [r], base, mergeOpts(base))); await moduleTest(k); } });
         await mergeChain;
         return r;
       })();
@@ -2885,7 +2894,7 @@ async function runWorkers(agent, prompt, subsIn, dt, say, logFile, round, signal
     for (let wv = 1; wv <= waves; wv++) {
       const idx = subs.map((x, k) => (x.wave === wv ? k : -1)).filter((k) => k >= 0);
       if (!idx.length) continue;
-      const base = snapshot(workspace);
+      const base = snapshot(workspace, smartOn ? journal.blobDir : undefined);
       if (wv > 1) say(L(`🧬 第 ${wv} 批開始：${idx.map((k) => `${k + 1}. ${subs[k].title}`).join("　")}`, `🧬 Wave ${wv} starts: ${idx.map((k) => `${k + 1}. ${subs[k].title}`).join("  ")}`), "dim");
       for (const k of idx) if (wv > 1) dt.workers[k].waitWhy = { wave: wv, deps: subs[k].deps };
       const jobs = idx.map((k) => {
@@ -2896,7 +2905,7 @@ async function runWorkers(agent, prompt, subsIn, dt, say, logFile, round, signal
       const got = await Promise.all(jobs);
       results.push(...got);
       if (signal.aborted) break;
-      addMerged(mergeBack(workspace, got, base));
+      addMerged(mergeBack(workspace, got, base, mergeOpts(base)));
     }
   }
   // 子代理划不划算：真的花了多久、加起來做了多久、等了多久
@@ -2915,14 +2924,18 @@ async function runWorkers(agent, prompt, subsIn, dt, say, logFile, round, signal
     for (const w of dt.workers) if (w.status === "running" || w.status === "waiting") w.status = "stopped";
     return { ok: false, stopped: true, text: "", error: "已中斷" };
   }
-  dt.workersMerged = { applied: merged.applied.length, conflicts: merged.conflicts, outside: merged.outside.length ? merged.outside : undefined };
+  // 存起來的那份改成相對於工作資料夾的路徑（儀表板、審查、報告都看這個）
+  for (const c of merged.conflicts) if (c.saved) c.saved = path.relative(workspace, c.saved).split(path.sep).join("/");
+  dt.workersMerged = { applied: merged.applied.length, conflicts: merged.conflicts, outside: merged.outside.length ? merged.outside : undefined, smart: smartOn || undefined, auto: merged.auto.length ? merged.auto : undefined };
   for (const w of dt.workers) {
     w.put = merged.applied.filter((a) => a.from === w.i).map((a) => a.path).slice(0, 12);
     w.lost = merged.conflicts.filter((c) => c.dropped === w.i).map((c) => c.path).slice(0, 12);
+    const auto = merged.auto.filter((a) => a.from === w.i && !a.same).map((a) => a.path).slice(0, 12);
+    if (auto.length) w.auto = auto;
     const out = merged.outside.filter((o) => o.from === w.i).map((o) => o.path).slice(0, 12);
     if (out.length) w.outside = out;
   }
-  journal.write({ type: "workers_end", runId, n: dt.n, results: results.map((r) => ({ i: r.i, ok: r.ok, skipped: r.skipped || undefined })), stats: dt.workersStats, swarm: swarmOn ? dt.workers.map((w) => ({ ...(w.swarm || {}), test: w.test ? { ok: w.test.ok, cmd: w.test.cmd } : undefined })) : undefined, applied: merged.applied.map((a) => a.path), conflicts: merged.conflicts, outside: merged.outside });
+  journal.write({ type: "workers_end", runId, n: dt.n, results: results.map((r) => ({ i: r.i, ok: r.ok, skipped: r.skipped || undefined })), stats: dt.workersStats, swarm: swarmOn ? dt.workers.map((w) => ({ ...(w.swarm || {}), test: w.test ? { ok: w.test.ok, cmd: w.test.cmd } : undefined })) : undefined, applied: merged.applied.map((a) => a.path), conflicts: merged.conflicts, outside: merged.outside, smartMerge: smartOn || undefined, autoMerged: merged.auto.length ? merged.auto : undefined });
   // 分工紀錄：一棒一段，寫進 .collab/SUBTASKS.md（新的在上面，太長就把舊的剪掉）
   try {
     const f = path.join(collabDir, "SUBTASKS.md");
@@ -2952,13 +2965,23 @@ async function runWorkers(agent, prompt, subsIn, dt, say, logFile, round, signal
   const labelOf = (k) => cell([subs[k].mod ? `${subs[k].mod}${subs[k].modName ? " " + subs[k].modName : ""}` : "", subs[k].roleName, (subs[k].ids || []).join(" ")].filter(Boolean).join(" · ") || "-") + (subs[k].wave > 1 ? L(`（第 ${subs[k].wave} 批，等 ${subs[k].deps.map((d) => "#" + d).join(" ")}）`, ` (wave ${subs[k].wave}, waits for ${subs[k].deps.map((d) => "#" + d).join(" ")})`) : "");
   const table = L("| 份 | 標籤 | 誰 | 負責 | 放回的檔案 | 結果 |\n|---|---|---|---|---|---|\n", "| Part | Labels | Who | Doing | Files put back | Result |\n|---|---|---|---|---|---|\n") +
     results.map((r) => `| ${r.i} | ${labelOf(r.i - 1)} | ${cell(whoLabel(r.i - 1))}${modelAt(r.i - 1) ? " · " + cell(modelAt(r.i - 1)) : ""} | ${cell(subs[r.i - 1].title)} | ${putOf(r)} | ${stateOf(r)} |`).join("\n");
+  const why = (c) => ({ overlap: L("改到同一段", "same lines changed"), deleted: L("一份刪掉、一份有改", "one deleted it, one changed it"), binary: L("不是文字檔，沒辦法逐行合併", "not a text file, can't merge line by line"), nobase: L("檔案太大，沒辦法逐行合併", "file too big to merge line by line"), "too-big": L("改太多，沒辦法逐行合併", "too many changes to merge line by line") })[c.why] ?? "";
+  const smartLine = (c) => L(`${c.path}（留 ${c.kept ?? "-"} 號，沒採用 ${c.dropped ?? "-"} 號：${why(c)}${c.lines?.length ? `，第 ${c.lines.map((x) => x.line).join("、")} 行附近` : ""}${c.saved ? `；沒採用的那份存在 \`${c.saved}\`` : ""}）`, `${c.path} (kept #${c.kept ?? "-"}, dropped #${c.dropped ?? "-"}: ${why(c)}${c.lines?.length ? `, near line ${c.lines.map((x) => x.line).join(", ")}` : ""}${c.saved ? `; the dropped copy is saved at \`${c.saved}\`` : ""})`);
+  const modLine = (c, en) => (en ? `${c.path} (#${c.dropped} changed module ${c.owner}'s file; not put back)` : `${c.path}（${c.dropped} 號改到模組 ${c.owner} 的檔案，沒放回）`);
   const conflictText = merged.conflicts.length
-    ? L(`；沒放回的（兩份改了同一個檔案時留負責那個檔案的那份；蜂群的工蜂改到別的模組不放回）：${merged.conflicts.map((c) => (c.why === "module" ? `${c.path}（${c.dropped} 號改到模組 ${c.owner} 的檔案，沒放回）` : `${c.path}（留 ${c.kept ?? "-"} 號，沒採用 ${c.dropped} 號）`)).join("、")}`, `; not put back (when two parts changed the same file, the part that owns it is kept; a swarm worker's changes to another module aren't put back): ${merged.conflicts.map((c) => (c.why === "module" ? `${c.path} (#${c.dropped} changed module ${c.owner}'s file; not put back)` : `${c.path} (kept #${c.kept ?? "-"}, dropped #${c.dropped})`)).join(", ")}`)
+    ? (smartOn
+      ? L(`；真的衝突、沒放回的：${merged.conflicts.map((c) => (c.why === "module" ? modLine(c, false) : c.smart ? smartLine(c) : `${c.path}（留 ${c.kept ?? "-"} 號，沒採用 ${c.dropped} 號）`)).join("、")}。審查請打開沒採用的那份，把還需要的改動補回來`, `; real conflicts, not put back: ${merged.conflicts.map((c) => (c.why === "module" ? modLine(c, true) : c.smart ? smartLine(c) : `${c.path} (kept #${c.kept ?? "-"}, dropped #${c.dropped})`)).join(", ")}. Reviewer: open the dropped copy and bring back any change that's still needed`)
+      : L(`；沒放回的（兩份改了同一個檔案時留負責那個檔案的那份；蜂群的工蜂改到別的模組不放回）：${merged.conflicts.map((c) => (c.why === "module" ? modLine(c, false) : `${c.path}（留 ${c.kept ?? "-"} 號，沒採用 ${c.dropped} 號）`)).join("、")}`, `; not put back (when two parts changed the same file, the part that owns it is kept; a swarm worker's changes to another module aren't put back): ${merged.conflicts.map((c) => (c.why === "module" ? modLine(c, true) : `${c.path} (kept #${c.kept ?? "-"}, dropped #${c.dropped})`)).join(", ")}`))
     : L("，沒有衝突", ", no conflicts");
+  // 聰明合併：哪些檔案是兩份合在一起的（兩邊在同一處各加了新的行、兩段都留的，請審查特別看）
+  const autoReal = merged.auto.filter((a) => !a.same);
+  const autoText = autoReal.length
+    ? L(`；自動合併 ${autoReal.length} 個檔案（兩份各改各的地方都放回了）：${autoReal.map((a) => `${a.path}（${a.with ?? "-"} 號＋${a.from} 號${a.both?.length ? `，第 ${a.both.join("、")} 行兩份都加了新的行、兩段都留，審查請看一下` : ""}）`).join("、")}`, `; auto-merged ${autoReal.length} files (both parts' edits went back): ${autoReal.map((a) => `${a.path} (#${a.with ?? "-"} + #${a.from}${a.both?.length ? `; at line ${a.both.join(", ")} both parts added new lines and both were kept, reviewer please check` : ""})`).join(", ")}`)
+    : "";
   const outsideText = merged.outside.length ? L(`；${merged.outside.length} 個檔案超出那一份說好負責的範圍（審查請特別看一下）`, `; ${merged.outside.length} files were outside the files their part owns (reviewer: please check them)`) : "";
-  const text = L(`## 分工結果\n\n${table}\n\n**合併：**${waves > 1 ? `分 ${waves} 批照順序合併，` : ""}放回正本 ${merged.applied.length} 個檔案${conflictText}${outsideText}。\n\n`, `## How the work was split\n\n${table}\n\n**Merge:** ${waves > 1 ? `merged in order over ${waves} waves; ` : ""}put ${merged.applied.length} files back into the main folder${conflictText}${outsideText}.\n\n`) +
+  const text = L(`## 分工結果\n\n${table}\n\n**合併：**${waves > 1 ? `分 ${waves} 批照順序合併，` : ""}放回正本 ${merged.applied.length} 個檔案${autoText}${conflictText}${outsideText}。\n\n`, `## How the work was split\n\n${table}\n\n**Merge:** ${waves > 1 ? `merged in order over ${waves} waves; ` : ""}put ${merged.applied.length} files back into the main folder${autoText}${conflictText}${outsideText}.\n\n`) +
     results.map((r) => L(`### 第 ${r.i} 份（${whoLabel(r.i - 1)}）：${subs[r.i - 1].title}`, `### Part ${r.i} (${whoLabel(r.i - 1)}): ${subs[r.i - 1].title}`) + `\n${r.ok ? r.text : `${r.skipped ? "↷" : "❌"} ${String(r.error ?? "").split("\n")[0]}`}`).join("\n\n");
-  say(L(`🧬 子代理都回到${new Set(who).size > 1 ? "各自的 AI" : ` ${who[0]} `}身上了：放回 ${merged.applied.length} 個檔案${merged.conflicts.length ? `，${merged.conflicts.length} 個衝突` : ""}${merged.outside.length ? `，${merged.outside.length} 個超出範圍` : ""}`, `🧬 The sub-agents went back into ${new Set(who).size > 1 ? "their own AIs" : who[0]}: ${merged.applied.length} files put back${merged.conflicts.length ? `, ${merged.conflicts.length} conflicts` : ""}${merged.outside.length ? `, ${merged.outside.length} outside their files` : ""}`));
+  say(L(`🧬 子代理都回到${new Set(who).size > 1 ? "各自的 AI" : ` ${who[0]} `}身上了：放回 ${merged.applied.length} 個檔案${autoReal.length ? `，${autoReal.length} 個自動合併` : ""}${merged.conflicts.length ? `，${merged.conflicts.length} 個衝突` : ""}${merged.outside.length ? `，${merged.outside.length} 個超出範圍` : ""}`, `🧬 The sub-agents went back into ${new Set(who).size > 1 ? "their own AIs" : who[0]}: ${merged.applied.length} files put back${autoReal.length ? `, ${autoReal.length} auto-merged` : ""}${merged.conflicts.length ? `, ${merged.conflicts.length} conflicts` : ""}${merged.outside.length ? `, ${merged.outside.length} outside their files` : ""}`));
   if (quota) return { ok: false, text, error: quota.error };
   if (!results.some((r) => r.ok)) return { ok: false, text, error: results.map((r) => `子代理 ${r.i}：${String(r.error ?? "").split("\n")[0]}`).join("；") };
   return { ok: true, exitCode: 0, text };

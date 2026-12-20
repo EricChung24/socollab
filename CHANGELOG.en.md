@@ -4,6 +4,14 @@
 
 What changed in each SoCollab version, newest first. For installing and using it, see the [README](README.en.md).
 
+## v0.29.0
+
+- **Smart merge (off by default)**: pick "On" under "Smart merge" on the launcher or add `--smart-merge`. Before, when two sub-agent parts changed the same file, only one was kept and the other part's version wasn't used at all. Now both are compared with the original they started from, and each part's edits go back into the main folder (like `git merge`); edits to two different lines next to each other merge too.
+- **Both added something in the same place**: for example each added a function at the end of the file. Both are kept, and the ticket asks the reviewer to take a look. Two parts that each create the same new file with different contents aren't glued together.
+- **Only real conflicts come to you**: a conflict is only edits to the same lines that differ. One part is kept by the usual rule, and the part not used is saved whole in `.collab/conflicts/turn-N/part/`; the ticket says near which line the conflict is and where the copy is, and asks the reviewer to bring back any change that's still needed. The PDF close-out report's risks also say where it's saved.
+- **The pipeline no longer overwrites another part**: when the pipeline merged one part at a time, a part that finished later used to overwrite the same file put back earlier; with smart merge on, it's merged instead.
+- The dashboard's split table shows how many files were auto-merged and how many were real conflicts; `.collab/SUBTASKS.md` and the receipts record them too. Non-text files like pictures, files over 512 KB, and one part deleting a file the other changed follow the usual rule, with the reason written down.
+
 ## v0.28.0
 
 - **Swarm mode (off by default)**: pick "On" under "Swarm mode" on the launcher or add `--swarm`. The planning AI acts as the queen and sends workers by module (2 even with no sub-agents set); each worker's folder holds only its own module's files plus shared files, other modules' files are left out, and changes to another module aren't put back into the main folder.

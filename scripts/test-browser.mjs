@@ -148,6 +148,7 @@ try {
     await L.page.selectOption("#guardmode", { index: 1 }).catch(() => {});
     await L.page.selectOption("#skillmode", { index: 1 }).catch(() => {});
     await L.page.selectOption("#pipemode", { index: lang === "en" ? 1 : 0 }).catch(() => {}); // 英文那次用流水線
+    await L.page.selectOption("#mergemode", { index: lang === "en" ? 1 : 0 }).catch(() => {}); // 英文那次開聰明合併
     await L.page.selectOption("#swarmmode", { index: lang === "en" ? 0 : 1 }).catch(() => {}); // 中文那次開蜂群
     await L.page.selectOption("#securemode", { index: lang === "en" ? 0 : 1 }).catch(() => {}); // 中文那次開資安防護
     await L.page.click("#start");
