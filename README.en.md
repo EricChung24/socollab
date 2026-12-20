@@ -298,6 +298,7 @@ At most 3 rounds of "build → review" (change it with `--rounds`). To swap role
 - **Version control**: every turn that changes files saves a version point; press "🕘 Versions" to see what each version changed and roll back when needed (the current state is saved first, so you can undo it). Stored in the project's own `.collab`; your git is never touched and nothing is pushed.
 - **Branch graph**: press "🌿 Branches" to see one commit per row, like VS Code, with colored lines for branches and merges and small labels for branch names, tags and HEAD. Click a row to see the files it changed and the line-by-line diff. Switch between the project's own git and SoCollab version points. It's read-only: no branch switches, commits or pushes.
 - **Quality guard (off by default, opt in)**: runs tests after every build (no sign-off until they pass), flags changes to another module's files, finds duplicate code and asks the AIs for lean code.
+- **Smart merge (off by default)**: when two sub-agent parts change the same file, both are compared with the original and each part's edits go back; only edits to the same lines count as a conflict, and the part not used is saved for you and the reviewer.
 - **Swarm mode (off by default)**: the queen sends workers by module; each gets only its own module's files, changes to another module aren't put back, and module tests plus the full regression run when they're done.
 - **Security mode (off by default)**: dangerous commands stop and ask you, links pointing outside the project are removed, keys are hidden before tickets go out, new packages are flagged, and the review adds a security check. Its limits are in the "Security mode" section.
 - **AIs pick their own skills (off by default, opt in)**: while planning, the AI checks which skills (how-to guides) the project and your computer have, gives each task one, and the AI doing it gets the guide; missing ones are only looked up in trusted sources, scanned for risk and license, and installed after you press Install on the dashboard.
@@ -682,7 +683,7 @@ With sub-agents set, every build turn is split into parts, and each part carries
 
 - **Module** (coloured, for example `A Screens & front end`), **role** (front end, back end, data, tests, docs, deploy, review, each with a small icon), **the case IDs it owns** (for example `A01 A02`) and **its wave**.
 - **Dependencies and waves**: the planning AI says which part waits for which (for example "write tests" waits for "build the feature"). Parts without dependencies run at the same time; dependent parts start only after wave 1 is done and merged back (wave 2), building right on top of it. If a part they wait for fails, only they are skipped; the rest carry on.
-- **Owned files**: each part says which files it owns. When two parts change the same file, the part that owns it is kept; a file changed by a part that doesn't own it is marked "outside its files", and the reviewer looks at it closely.
+- **Owned files**: each part says which files it owns. When two parts change the same file, the part that owns it is kept (with smart merge on, both sets of edits go back; see "Smart merge"); a file changed by a part that doesn't own it is marked "outside its files", and the reviewer looks at it closely.
 - When the planning AI doesn't split the work, the system hands out the open case IDs module by module, keeping one module's IDs in the same part where it can.
 - **Sub-agent scheduling: pipeline (off by default)**: parts normally run in waves, and wave 2 waits for *all* of wave 1, even when it only needs one part of it, so parts often end up waiting on each other. Pick "Pipeline" under "Sub-agent scheduling" on the launcher, or add `--pipeline`:
   - Each part waits only for the parts it needs, and starts as soon as they're done and merged back.
@@ -832,6 +833,21 @@ B Back end & API
 ```
 
 Good to know: tests run in your workspace with key and password environment variables removed, up to 5 minutes each (change it with `--test-timeout 300`). To keep the checks but not run tests, add `--no-tests`. The checks add a little time to each turn (depending on your tests); they don't make the AIs several times faster, they make them break less.
+
+### Smart merge: when two parts change the same file (optional)
+
+**Off by default**, so the flow stays as before: when two sub-agent parts change the same file, the part that owns the file is kept and the other part's version isn't used at all. To use it, pick "On" under "Smart merge" on the launcher, or add `--smart-merge` (the choice is remembered).
+
+Think of two interns, each with a photocopy of the same handout: one edits page 3, the other page 10. Once it's on, SoCollab compares both copies with the original they started from and copies both sets of edits back, instead of keeping only one.
+
+1. **Both sets of edits go back**: when the two parts changed different lines, both changes go into the main folder (like `git merge`). Edits to two different lines that sit next to each other merge too (git calls that a conflict).
+2. **Both added something in the same place**: for example each added a function or a style rule at the end of the file. Both are kept, the main folder's first, and the ticket asks the reviewer to take a look.
+3. **Only edits to the same lines that differ are a conflict**: one part is kept by the usual rule (the part that owns the file; if neither says, the one put back first), and **the part not used is saved whole at `.collab/conflicts/turn-N/part/file`**, so nothing is lost. The ticket says near which line the conflict is and where the copy is saved, and asks the reviewer to bring back any change that's still needed.
+4. **The pipeline too**: the pipeline merges one part at a time, and before, a part that finished later simply overwrote the one put back earlier. With smart merge on, it's merged instead.
+
+Files that can't be merged line by line follow the usual rule, and the reason is written down: non-text files like pictures, files over 512 KB, one part deleting a file the other changed, and two parts each creating the same new file with different contents.
+
+Good to know: merged code doesn't always run straight away (two parts might each add a function with the same name), so every auto-merged file is listed in the reviewer's ticket; with the quality guard on, tests also run after the merge. The split table and `.collab/SUBTASKS.md` show which files were auto-merged and which were real conflicts.
 
 ### Swarm mode: workers by module (optional)
 
