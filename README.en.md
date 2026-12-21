@@ -302,6 +302,7 @@ At most 3 rounds of "build → review" (change it with `--rounds`). To swap role
 - **Smart merge (off by default)**: when two sub-agent parts change the same file, both are compared with the original and each part's edits go back; only edits to the same lines count as a conflict, and the part not used is saved for you and the reviewer.
 - **Swarm mode (off by default)**: the queen sends workers by module; each gets only its own module's files, changes to another module aren't put back, and module tests plus the full regression run when they're done.
 - **Security mode (off by default)**: dangerous commands stop and ask you, links pointing outside the project are removed, keys are hidden before tickets go out, new packages are flagged, and the review adds a security check. Its limits are in the "Security mode" section.
+- **Three popular skill packs built in (none ticked by default)**: Grill Me, Superpowers and ECC ship as unmodified copies with their original MIT licenses, and every skill shows its source (repository, author, license). Grill Me stops to ask you, so it's used on the PRD line only; Direct still never asks.
 - **AIs pick their own skills (off by default, opt in)**: while planning, the AI checks which skills (how-to guides) the project and your computer have, gives each task one, and the AI doing it gets the guide; missing ones are only looked up in trusted sources, scanned for risk and license, and installed after you press Install on the dashboard.
 - **No setting up again after an update**: accounts, the launcher's choices, picked models, saved templates and the launcher's access code live in `.claude-codex-collab` in your home folder, so `git pull` or a new ZIP never loses them; templates and models old versions kept in the program folder move over the first time you open it. `node collab.mjs where` shows where they are.
 - **API key mode (optional)**: if you have no plan and only an API key, one AI can use the key instead. The key goes into your computer's own safe, the screen only shows its last 4 characters, and a usage limit stops the run when reached.
@@ -809,6 +810,23 @@ node collab.mjs skill remove pdf -w .\my-app        # remove one SoCollab instal
 
 Good to know: when a skill goes to an AI it's wrapped with a note to follow its method toward the goal and to stop and report if it asks to go online, read secrets or run a bundled script; up to 4,000 characters each. Each skill has its own license, so check it before use (for example, whether commercial use is allowed).
 
+### Built-in skill packs: Grill Me, Superpowers, ECC (optional)
+
+Three widely starred skill packs ship inside SoCollab. **SoCollab didn't write them**: they are unmodified copies, each with its original license:
+
+| Pack | Source | Author | License | Bundled | When it's used |
+|---|---|---|---|---|---|
+| **Grill Me** | [mattpocock/skills](https://github.com/mattpocock/skills) | Matt Pocock | MIT | `grill-me`, `grilling` | Asks you one question at a time, each with a suggested answer, before building. **PRD line only** (the PM's questions follow it too) |
+| **Superpowers** | [obra/superpowers](https://github.com/obra/superpowers) | Jesse Vincent | MIT | `brainstorming`, `writing-plans`, `executing-plans`, `test-driven-development`, `systematic-debugging`, `verification-before-completion`, `requesting-code-review`, `receiving-code-review` | Senior-engineer habits: clarify first, split work into 2 to 5 minute tasks, test first, check your own work. `brainstorming` asks you questions, so it's PRD line only |
+| **ECC** (Everything Claude Code) | [affaan-m/ECC](https://github.com/affaan-m/ECC) | Affaan Mustafa | MIT | `tdd-workflow`, `verification-loop`, `coding-standards`, `security-review`, `search-first`, `api-design`, `error-handling`, `e2e-testing`, `backend-patterns`, `frontend-patterns` | The 10 most useful language-neutral coding skills out of 300+. Others are looked up in ECC's GitHub when the planner suggests one, scanned first, and installed only after you press Install |
+
+How to use: **none are ticked by default**. Turn "AIs pick their own skills" on in the launcher and three "Built-in skill packs" cards appear below it; tick the ones you want (remembered). Or add `--skill-packs grill-me,superpowers,ecc` (`all` means all three; it also turns on `--skills`). `node collab.mjs skill packs` lists the three packs and their sources.
+
+- **Where the source shows**: the launcher cards, the dashboard's "Skills" window (every built-in skill shows its pack, repository link, author and license), the list the planner sees, the work ticket handed to the building AI, and [third_party/skills/README.md](third_party/skills/README.md).
+- **Two lines**: skills that stop to ask you (`grill-me`, `grilling`, `brainstorming`) only appear on the PRD line; **Direct never stops to ask you because of a skill**. Where another skill tells the AI to ask a person, the ticket says to pick the most reasonable option and list it under "Decisions I made myself".
+- **Yours come first**: if the project or your computer has a skill with the same name, yours is used instead of the built-in one.
+- SoCollab never runs scripts that ship with a skill, and the AIs are told not to run them either.
+
 ### Quality guard: fixing B doesn't break A (optional)
 
 **Off by default**, so the flow stays as before. To use it, pick "On" for "Quality guard" on the launcher, or add `--guard` (the choice is remembered).
@@ -964,6 +982,7 @@ After you edit it, both AIs reread and confirm it before their next turn. If eit
 | `--auto-close` | PRD line: close out automatically at each milestone instead of waiting for you (Direct always closes out on its own) |
 | `--milestone-wait` | Direct too: stop after sign-off and wait for you to close out or give the next step (default: don't wait) |
 | `--learn` | Learning mode: after each turn the PM explains in plain words what changed and why (can also be switched on the dashboard) |
+| `--skill-packs grill-me,superpowers,ecc` | Use the built-in skill packs (also turns on `--skills`; `all` means all three); sources in "Built-in skill packs" |
 | `--check-url index.html` | After each build, check this URL or file in a real browser |
 | `--auto-switch` | When out of quota, switch account or AI without asking |
 | `--claude-model opus` | Set the Claude model (`--claude-sub-model` sets the sub-agents') |
@@ -1067,6 +1086,7 @@ socollab\
 ├─ lib\filemap.mjs         File map: scans the folder, finds references, draws the map
 ├─ lib\icons.mjs           Interface icons (Lucide, ISC license, OK for commercial use); pages swap the emoji on buttons for these icons
 ├─ third_party\lucide\LICENSE  Full license text for the Lucide icons
+├─ third_party\skills\      Built-in skill packs (Grill Me, Superpowers, ECC): originals, licenses and sources
 ├─ fonts\Huninn-Regular.ttf  jf open Huninn (SIL OFL 1.1); fonts\OFL.txt is its license
 ├─ fonts\SpaceGrotesk-*.ttf, JetBrainsMono-*.ttf  fonts for English text and numbers (SIL OFL 1.1); licenses in fonts\OFL-*.txt
 ├─ assets\                 SoCollab logo (brand assets, not covered by the MIT license)
@@ -1180,4 +1200,5 @@ Everyone is welcome to help build SoCollab! Bug reports, ideas, doc fixes and co
 - The font used in the interface and PDF, **jf open Huninn (粉圓)**: Copyright 2025 The Huninn Project Authors (https://github.com/justfont/Huninn), licensed under the [SIL Open Font License 1.1](fonts/OFL.txt) and bundled in `fonts/`. The demo page's `docs/font/huninn.ttf` is a subset keeping only the characters used, under the same license.
 - English text font **Space Grotesk** (Copyright 2020 The Space Grotesk Project Authors, https://github.com/floriankarsten/space-grotesk) and number and code font **JetBrains Mono** (Copyright 2020 The JetBrains Mono Project Authors, https://github.com/JetBrains/JetBrainsMono): both under the SIL Open Font License 1.1, with licenses in [fonts/OFL-SpaceGrotesk.txt](fonts/OFL-SpaceGrotesk.txt) and [fonts/OFL-JetBrainsMono.txt](fonts/OFL-JetBrainsMono.txt). The sg-*.ttf and jbm-*.ttf files in `docs/font/` are the same fonts.
 - The little octopus and little cloud are original characters drawn for this project, not official Anthropic or OpenAI logos.
+- The built-in skill packs were not written for SoCollab; they are unmodified copies with their original licenses: **Grill Me** ([mattpocock/skills](https://github.com/mattpocock/skills), Copyright (c) 2026 Matt Pocock), **Superpowers** ([obra/superpowers](https://github.com/obra/superpowers), Copyright (c) 2025 Jesse Vincent) and **ECC** ([affaan-m/ECC](https://github.com/affaan-m/ECC), Copyright (c) 2026 Affaan Mustafa), all MIT licensed. Full licenses and sources are in [third_party/skills/](third_party/skills/README.md).
 - The small icons on buttons, statuses and features come from **[Lucide](https://lucide.dev)** (lucide-static 1.93.0): Copyright (c) 2026 Lucide Icons and Contributors, under the ISC license, free for commercial use; a few of them come from Feather (Copyright (c) 2013-present Cole Bemis, MIT license). The full license is in [third_party/lucide/LICENSE](third_party/lucide/LICENSE), and a copy ships in the pages' CSS. These are only general interface icons: the SoCollab name, logo and pixel characters are unchanged and are not Lucide's.

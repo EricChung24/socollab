@@ -156,6 +156,15 @@ try {
     await L.page.fill("#ws", path.join(tmp, "ws-" + lang));
     await L.page.selectOption("#guardmode", { index: 1 }).catch(() => {});
     await L.page.selectOption("#skillmode", { index: 1 }).catch(() => {});
+    // 內建 skill 包：打開 skill 才出現三張卡，每張標出處；勾 Grill Me（直接做會被排除）和 Superpowers
+    await sleep(500);
+    ok(await L.page.$eval("#packs-field", (el) => !el.hidden && getComputedStyle(el).display !== "none").catch(() => false), `${lang}：打開「AI 自己挑 skill」後出現「內建 skill 包」`);
+    for (const id of ["grill-me", "superpowers", "ecc"]) await L.page.click("#pack-" + id).catch(() => {});
+    await L.page.click("#pack-ecc").catch(() => {}); // 再按一次取消
+    ok(JSON.stringify(await L.page.$$eval("#packs .pack-tg[aria-checked=true]", (els) => els.map((e) => e.dataset.pack)).catch(() => [])) === JSON.stringify(["grill-me", "superpowers"]), `${lang}：按卡片可以勾、再按取消`);
+    const packText = await L.page.$eval("#packs-field", (el) => el.innerText).catch(() => "");
+    ok(/github\.com\/mattpocock\/skills/.test(packText) && /github\.com\/obra\/superpowers/.test(packText) && /github\.com\/affaan-m\/ECC/.test(packText) && /Matt Pocock/.test(packText) && /Jesse Vincent/.test(packText) && /Affaan Mustafa/.test(packText) && /MIT/.test(packText), `${lang}：三張卡都寫出處（倉庫、作者、授權）`);
+    if (lang === "en") ok(!/[\u4e00-\u9fff]/.test(packText), "en：內建 skill 包的卡片全是英文");
     await L.page.selectOption("#pipemode", { index: lang === "en" ? 1 : 0 }).catch(() => {}); // 英文那次用流水線
     await L.page.selectOption("#mergemode", { index: lang === "en" ? 1 : 0 }).catch(() => {}); // 英文那次開聰明合併
     await L.page.selectOption("#swarmmode", { index: lang === "en" ? 0 : 1 }).catch(() => {}); // 中文那次開蜂群
@@ -173,6 +182,17 @@ try {
     await waitFor(async () => { const s = await state(); return s.status === "milestone" && s.milestone && !s.milestone.busy; }, 90000, `${lang}：跑到階段成果`);
     await D.page.waitForSelector("#ms-close", { timeout: 15000 });
 
+    // Skill 視窗：內建 skill 包標出處；直接做時 Grill Me 標「直接做不用」
+    if (await D.page.$("#skill-open:not([hidden])")) {
+      await D.page.click("#skill-open").catch(() => {});
+      await sleep(500);
+      const skText = await D.page.$eval("#diff-body", (el) => el.innerText).catch(() => "");
+      ok(/github\.com\/obra\/superpowers/.test(skText) && /Jesse Vincent/.test(skText) && /github\.com\/mattpocock\/skills/.test(skText), `${lang}：儀表板 Skill 視窗寫出內建 skill 的出處`);
+      ok(lang === "en" ? /not used on Direct/.test(skText) : /直接做不用/.test(skText), `${lang}：直接做時 Grill Me 標「直接做不用」`);
+      if (lang === "en") ok(!/[\u4e00-\u9fff]/.test(skText), "en：Skill 視窗全是英文");
+      await D.page.keyboard.press("Escape").catch(() => {});
+      await sleep(200);
+    } else ok(false, `${lang}：儀表板有 Skill 按鈕`);
     // 冷卻和繼續：不在階段成果時才有；這裡只檢查按鈕存在
     await sweep(D, `${lang}-dashboard`);
 

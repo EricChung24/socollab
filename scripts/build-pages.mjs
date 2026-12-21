@@ -108,7 +108,7 @@ async function runDemo(lang) {
   const skillSrc = seedSkills(ws, lang);
   seedTests(ws, lang);
   // 展示：Claude、Codex、Gemini 各分 1 個子代理；第 6 棒 Codex「沒額度」，自動換 Claude 接手
-  const child = spawn(process.execPath, [path.join(root, "collab.mjs"), "--mock", "--no-open", "--auto-close", "--auto-switch", "--learn", "--skills", "--guard", "--lang", lang, "--claude-workers", "1", "--codex-workers", "1", "--gemini-workers", "1", "--port", String(d.port), "-w", ws, d.goal], {
+  const child = spawn(process.execPath, [path.join(root, "collab.mjs"), "--mock", "--no-open", "--auto-close", "--auto-switch", "--learn", "--skills", "--skill-packs", "superpowers", "--guard", "--lang", lang, "--claude-workers", "1", "--codex-workers", "1", "--gemini-workers", "1", "--port", String(d.port), "-w", ws, d.goal], {
     cwd: tmp,
     env: { ...process.env, SOCOLLAB_LANG: lang, COLLAB_MOCK_DELAY: "600", COLLAB_MOCK_QUOTA: "Codex:6", COLLAB_DASH_LINGER_MS: "0", COLLAB_WORKER_DIR: path.join(tmp, "workers-" + lang), COLLAB_TEST_SKILL_SOURCE: skillSrc, NO_COLOR: "1" },
     stdio: ["ignore", "pipe", "inherit"],
@@ -135,6 +135,8 @@ async function runDemo(lang) {
   let html = readFileSync(path.join(dir, report), "utf8");
   // 結案訊息裡有「成果在：資料夾」：展示頁換成相對路徑
   html = html.split(JSON.stringify(ws).slice(1, -1)).join("./demo").split(ws).join("./demo");
+  // 內建 skill 包的原文路徑在 SoCollab 自己的資料夾（工單會寫出來）：展示頁換成「SoCollab」
+  html = html.split(JSON.stringify(root).slice(1, -1)).join("SoCollab").split(root).join("SoCollab");
   if (HOME_RE.some((x) => html.includes(x))) {
     console.error("報告裡出現了本機路徑，不輸出");
     process.exit(1);

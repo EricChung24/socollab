@@ -300,6 +300,7 @@ node collab.mjs ui   # 打開一次：會看到「已把舊版存的…搬到 �
 - **聰明合併（預設關閉）**：兩份子代理改到同一個檔案時，拿原稿對照、各改各的都放回；只有改到同一段才算衝突，沒採用的那份存起來給你和審查看。
 - **蜂群模式（預設關閉）**：女王照模組派工蜂，每隻只拿自己模組的檔案、改到別的模組不放回，做完跑模組測試和整套回歸。
 - **資安防護（預設關閉）**：危險指令先停下來問你、拿掉指向專案外面的捷徑、送出前遮金鑰、標出新套件、審查加資安檢查。限制寫在「資安防護」一節。
+- **內建三套熱門 skill 包（預設不勾）**：Grill Me、Superpowers、ECC 原文照抄放進來，附原本的 MIT 授權，每一份都標出處（倉庫、作者、授權）。會停下來問你的 Grill Me 只用在 PRD 開發，直接做照樣不問你。
 - **AI 自己挑 skill（預設關閉，要用再打開）**：規劃時看專案和你電腦上有哪些 skill（做法說明書），每項任務配一份，動手的 AI 拿到內容；缺的時候只從可信來源找，先掃描風險和授權，你在儀表板按了才裝。
 - **更新後不用重新設定**：帳號、啟動頁的選項、選的模型、存的範本、啟動頁通行碼都放在家目錄的 `.claude-codex-collab`，`git pull` 或換 ZIP 都不會丟；舊版存在程式資料夾的範本和模型第一次打開會自動搬過去。`node collab.mjs where` 看存在哪。
 - **API key 模式（選用）**：沒有方案、只有 API key 時，可以讓某位 AI 改用 key。金鑰放在電腦自己的保險箱，畫面只顯示末四碼，有用量上限，到了就停。
@@ -803,6 +804,23 @@ node collab.mjs skill remove pdf -w .\my-app        # 移除 SoCollab 幫你裝�
 
 要知道的事：skill 的內容交給 AI 時會包起來並註明「照它的做法完成目標；要連網、讀秘密、跑附的腳本時先停下來回報」，每份最多 4000 字。授權每個 skill 不一樣，用之前請看一下（例如能不能商用）。
 
+### 內建 skill 包：Grill Me、Superpowers、ECC（選用）
+
+三套很多人收藏的 skill 包放在 SoCollab 裡，**不是 SoCollab 寫的**，原文照抄沒改，每一套都附原本的授權：
+
+| 包 | 出處 | 作者 | 授權 | 內建哪些 | 什麼時候用 |
+|---|---|---|---|---|---|
+| **Grill Me** | [mattpocock/skills](https://github.com/mattpocock/skills) | Matt Pocock | MIT | `grill-me`、`grilling` | 開工前一題一題問你、每題附建議答案。**只用在 PRD 開發**（PM 細問時也照這個問法） |
+| **Superpowers** | [obra/superpowers](https://github.com/obra/superpowers) | Jesse Vincent | MIT | `brainstorming`、`writing-plans`、`executing-plans`、`test-driven-development`、`systematic-debugging`、`verification-before-completion`、`requesting-code-review`、`receiving-code-review` | 資深工程師的習慣：先釐清、拆成 2 到 5 分鐘的小任務、先寫測試、做完自己檢查。`brainstorming` 會問你，只用在 PRD 開發 |
+| **ECC**（Everything Claude Code） | [affaan-m/ECC](https://github.com/affaan-m/ECC) | Affaan Mustafa | MIT | `tdd-workflow`、`verification-loop`、`coding-standards`、`security-review`、`search-first`、`api-design`、`error-handling`、`e2e-testing`、`backend-patterns`、`frontend-patterns` | 三百多個裡挑跟寫程式最相關、不分語言的 10 個。其他的在規劃者建議時會到 ECC 的 GitHub 找，先掃描、你按了才裝 |
+
+怎麼用：**預設都不勾**。啟動頁「AI 自己挑 skill」選「打開」以後，底下會出現「內建 skill 包」三張卡，勾要用的那幾套（會記住）；或指令加 `--skill-packs grill-me,superpowers,ecc`（`all` 是三套都用，會一起打開 `--skills`）。`node collab.mjs skill packs` 列出三套和出處。
+
+- **出處標在哪**：啟動頁的卡片、儀表板的「Skill」視窗（每份內建 skill 都寫屬於哪一套、倉庫連結、作者、授權）、規劃那一棒看到的清單、交給動手 AI 的工單，還有 [third_party/skills/README.md](third_party/skills/README.md)。
+- **兩條線**：會停下來問你的（`grill-me`、`grilling`、`brainstorming`）只在 PRD 開發出現；**直接做不會因為 skill 停下來問你**，其他 skill 叫 AI 去問人的地方，工單會改成「自己挑最合理的做法，寫在『我自己決定的事』」。
+- **你自己的優先**：專案或你電腦上有同名的 skill，用你的，不用內建的。
+- skill 附的腳本 SoCollab 不會執行，AI 也被要求不要自己跑。
+
 ### 品質守門：改 B 不壞 A（選用）
 
 **預設關閉**，流程和原本一樣。要用的話，在啟動頁「品質守門」選「打開」，或指令加 `--guard`（選擇會記住）。
@@ -958,6 +976,7 @@ notepad .\todo-app\.collab\RULES.md
 | `--auto-close` | PRD 開發：做到一個段落就自動結案，不等你按（直接做本來就自動結案） |
 | `--milestone-wait` | 直接做也在驗收通過後停下來，等你結案或交代下一步（預設不等） |
 | `--learn` | 學習模式：每一棒做完，PM 用白話解說改了什麼、為什麼這樣做（儀表板也能開關） |
+| `--skill-packs grill-me,superpowers,ecc` | 用內建的 skill 包（會一起打開 `--skills`，`all` 是三套都用）；出處見「內建 skill 包」一節 |
 | `--check-url index.html` | 每次實作完用真的瀏覽器檢查這個網址或檔案 |
 | `--auto-switch` | 沒額度時不問，直接換帳號或換另一個 AI |
 | `--claude-model opus` | 指定 Claude 模型（`--claude-sub-model` 指定子代理的） |
@@ -1061,6 +1080,7 @@ socollab\
 ├─ lib\filemap.mjs        檔案架構節點圖：掃資料夾、找引用、畫圖
 ├─ lib\icons.mjs          介面小圖示（Lucide，ISC 授權，可商用），網頁會把按鈕上的 emoji 換成這套圖示
 ├─ third_party\lucide\LICENSE  Lucide 圖示的授權全文
+├─ third_party\skills\      內建 skill 包（Grill Me、Superpowers、ECC）的原文、授權和出處
 ├─ fonts\Huninn-Regular.ttf  jf open 粉圓（SIL OFL 1.1），fonts\OFL.txt 是它的授權
 ├─ fonts\SpaceGrotesk-*.ttf、JetBrainsMono-*.ttf  英文和數字用的字型（SIL OFL 1.1），授權在 fonts\OFL-*.txt
 ├─ assets\                SoCollab 的 logo（品牌素材，不在 MIT 授權範圍內）
@@ -1173,4 +1193,5 @@ SoCollab 歡迎大家一起來做！不管是回報問題、提想法、改文�
 - 介面和 PDF 用的字型 **jf open 粉圓（Huninn）**：Copyright 2025 The Huninn Project Authors (https://github.com/justfont/Huninn)，以 [SIL Open Font License 1.1](fonts/OFL.txt) 授權，一起附在 `fonts/`。展示頁的 `docs/font/huninn.ttf` 是它只留用到的字的版本，授權同上。
 - 英文字型 **Space Grotesk**（Copyright 2020 The Space Grotesk Project Authors，https://github.com/floriankarsten/space-grotesk）和數字與程式碼字型 **JetBrains Mono**（Copyright 2020 The JetBrains Mono Project Authors，https://github.com/JetBrains/JetBrainsMono）：都以 SIL Open Font License 1.1 授權，授權檔是 [fonts/OFL-SpaceGrotesk.txt](fonts/OFL-SpaceGrotesk.txt) 和 [fonts/OFL-JetBrainsMono.txt](fonts/OFL-JetBrainsMono.txt)。`docs/font/` 裡的 sg-*.ttf、jbm-*.ttf 是同樣的字型。
 - 小章魚和小雲朵是這個專案自己畫的原創角色，不是 Anthropic 或 OpenAI 的官方 logo。
+- 內建的 skill 包不是 SoCollab 寫的，原文照抄、附原本的授權：**Grill Me**（[mattpocock/skills](https://github.com/mattpocock/skills)，Copyright (c) 2026 Matt Pocock）、**Superpowers**（[obra/superpowers](https://github.com/obra/superpowers)，Copyright (c) 2025 Jesse Vincent）、**ECC**（[affaan-m/ECC](https://github.com/affaan-m/ECC)，Copyright (c) 2026 Affaan Mustafa），三套都是 MIT 授權。授權全文和出處在 [third_party/skills/](third_party/skills/README.md)。
 - 按鈕、狀態和功能旁邊的小圖示來自 **[Lucide](https://lucide.dev)**（lucide-static 1.93.0）：Copyright (c) 2026 Lucide Icons and Contributors，以 ISC 授權，可以免費商用；其中幾個圖示來自 Feather（Copyright (c) 2013-present Cole Bemis，MIT 授權）。授權全文在 [third_party/lucide/LICENSE](third_party/lucide/LICENSE)，網頁的 CSS 裡也附一份。這些圖示只是一般介面圖示，SoCollab 的名稱、logo 和像素角色都沒有換，也不是 Lucide 的。

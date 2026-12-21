@@ -38,7 +38,8 @@ import { scanTree } from "./lib/filemap.mjs";
 import { MAX_WORKERS, SUBTASK_ASK, copyWorkspace, copyWorkspaceAsync, mergeBack, parseSubtasks, planSlices, releaseAll, subtasksDoc, workerPrompt, workerRoot } from "./lib/workers.mjs";
 import { gitAvailable, initVersions, listVersions, resolveVersion, restoreVersion, saveVersion } from "./lib/versions.mjs";
 import { gitApi, gitSnapshot } from "./lib/gitgraph.mjs";
-import { installSkill, installedSkills, listSkills, parseSuggest, removeSkill, searchSkills, skillAsk, skillBodies, skillsInText } from "./lib/skills.mjs";
+import { installSkill, installedSkills, listSkills, parseSuggest, removeSkill, searchSkills, skillAsk, skillBodies, skillSources, skillsInText } from "./lib/skills.mjs";
+import { packInfo, packSources, parsePacks, PACK_ROOT } from "./lib/skill-packs.mjs";
 import { ensureModules, idsIn, letterOf, modulesFileText, modulesRule, nextLetter, parseModules, parseModulesFile, subLabels } from "./lib/modules.mjs";
 import { crossModule, detectTestCmd, findDupes, guardReport, leanReviewAsk, leanRules, parseAllTests, runTest, testPlan, touchedModules } from "./lib/quality.mjs";
 import { CLAUDE_DENY, DANGER_RULES, SECURITY_FILE_EN, SECURITY_FILE_ZH, auditCommands, escapingLinks, newDeps, parseExtraDanger, readDeps, removeLinks, scrubPrompt, secureRules, securityReviewAsk } from "./lib/security.mjs";
@@ -108,6 +109,10 @@ const HELP = `
   --secure                   資安防護：危險指令先停下來問你、拿掉指向專案外面的捷徑、送給 AI 前遮掉金鑰、標出新套件、審查加資安檢查（預設關閉）
     --no-tests               品質守門打開時，不自動跑測試；--test-timeout 300 每個測試最多幾秒
   --skills                   打開「AI 自己挑 skill」（預設關閉，流程和原本一樣；啟動頁也有這個開關）
+  --skill-packs <名單>        用內建的 skill 包（會一起打開 --skills）：grill-me、superpowers、ecc，用逗號分開，all 是三個都用
+                             出處：Grill Me＝mattpocock/skills（Matt Pocock）、Superpowers＝obra/superpowers（Jesse Vincent）、
+                             ECC＝affaan-m/ECC（Affaan Mustafa），都是 MIT 授權，原文和授權放在 third_party/skills/
+                             會停下來問你的（Grill Me）只用在 PRD 開發；直接做不會因為 skill 停下來問你
   --learn                    學習模式：每一棒做完，PM 用白話解說改了什麼、為什麼這樣做（會多用一些額度；儀表板也能開關）
   --auto-close               PRD 開發：做到一個段落時，PM 說明完成果就自動結案（預設等你按「結案」或交代下一步；直接做本來就會自動結案）
   --milestone-wait           直接做也在驗收通過後停下來，等你按「結案」或交代下一步（預設不等）
@@ -140,6 +145,7 @@ Skill（做法說明書；規劃時每項任務配一份，交給負責的 AI）
   node collab.mjs skill -w <資料夾>              看有哪些 skill
   node collab.mjs skill search pdf              在可信來源找（只找不裝）
   node collab.mjs skill install pdf -w <資料夾>  先給你看來源和掃描結果，你打 y 才裝；skill remove <名字> 移除
+  node collab.mjs skill packs                   看內建的 skill 包（Grill Me、Superpowers、ECC）和出處
 
 設定和更新：你的帳號、選項、範本都存在家目錄的 .claude-codex-collab，git pull 或換 ZIP 都不會丟。
   node collab.mjs where                         看設定存在哪
@@ -214,6 +220,10 @@ Options:
   --secure                   Security mode: dangerous commands stop and ask you, links pointing outside the project are removed, keys are hidden before tickets go out, new packages are flagged, the review adds a security check (off by default)
     --no-tests               With the guard on, don't run tests automatically; --test-timeout 300 caps each test in seconds
   --skills                   Turn on "AIs pick their own skills" (off by default, so the flow stays as before; also a switch on the launcher)
+  --skill-packs <list>       Use built-in skill packs (also turns on --skills): grill-me, superpowers, ecc, comma-separated; all = all three
+                             Sources: Grill Me = mattpocock/skills (Matt Pocock), Superpowers = obra/superpowers (Jesse Vincent),
+                             ECC = affaan-m/ECC (Affaan Mustafa); all MIT licensed, originals and licenses in third_party/skills/
+                             Skills that stop to ask you (Grill Me) are used on the PRD line only; Direct never stops to ask you because of a skill
   --learn                    Learning mode: after each turn the PM explains in plain words what changed and why (uses some extra quota; can also be switched on the dashboard)
   --auto-close               PRD line: at a milestone, close out automatically after the PM's summary (default: wait for "Close out" or your next step; Direct always closes out on its own)
   --milestone-wait           Direct too: stop after sign-off and wait for "Close out" or your next step (default: don't wait)
@@ -246,6 +256,7 @@ Skills (how-to guides; the planner gives each task one and passes it to the AI d
   node collab.mjs skill -w <folder>              List skills
   node collab.mjs skill search pdf              Look in trusted sources (search only)
   node collab.mjs skill install pdf -w <folder>  Shows the source and scan first, installs only if you type y; skill remove <name> removes it
+  node collab.mjs skill packs                   List the built-in skill packs (Grill Me, Superpowers, ECC) and their sources
 
 Settings and updates: your accounts, choices and templates live in .claude-codex-collab in your home folder, so git pull or a new ZIP never loses them.
   node collab.mjs where                         See where settings are kept
@@ -305,6 +316,7 @@ try {
       "milestone-wait": { type: "boolean", default: false },
       learn: { type: "boolean", default: false },
       skills: { type: "boolean", default: false },
+      "skill-packs": { type: "string" },
       guard: { type: "boolean", default: false },
       pipeline: { type: "boolean", default: false },
       swarm: { type: "boolean", default: false },
@@ -379,7 +391,7 @@ if (positionals[0] === "agent") {
 // Skill：node collab.mjs skill [list | search <關鍵字> | install <名字> | remove <名字>] -w <資料夾>
 if (positionals[0] === "skill" || positionals[0] === "skills") {
   const { runSkillCli } = await import("./lib/skill-cli.mjs");
-  process.exit(await runSkillCli(positionals.slice(1), { workspace: path.resolve(v.workspace), color: (code, text) => (process.stdout.isTTY && !process.env.NO_COLOR ? `${code}${text}\x1b[0m` : text) }));
+  process.exit(await runSkillCli(positionals.slice(1), { workspace: path.resolve(v.workspace), packs: parsePacks(v["skill-packs"]), color: (code, text) => (process.stdout.isTTY && !process.env.NO_COLOR ? `${code}${text}\x1b[0m` : text) }));
 }
 // 設定放哪：node collab.mjs where
 if (positionals[0] === "where") {
@@ -732,7 +744,9 @@ const formatFile = path.join(collabDir, "FORMAT.json");
 const versionsOn = v["no-versions"] ? false : initVersions(workspace).ok;
 // ── Skill：手邊有的做法說明書、這一輪用到的、建議安裝的（裝之前一定先問你） ──
 // 預設關閉：沒加 --skills（啟動頁沒打開）時，規劃、分工、儀表板都不出現 skill，流程和以前一樣
-const skillsOn = Boolean(v.skills);
+// 內建 skill 包（Grill Me、Superpowers、ECC）也是預設關閉；加 --skill-packs 會一起打開 skill 功能
+const skillPacks = parsePacks(v["skill-packs"]);
+const skillsOn = Boolean(v.skills) || skillPacks.length > 0;
 // 品質守門（改 B 不壞 A）也是預設關閉：加 --guard（啟動頁打開）才會跑測試、標跨模組、找重複、要求精簡
 const guardOn = Boolean(v.guard);
 // 子代理流水線（預設關閉）：等的那份做完就開工、每份做完就合併；同一個 AI 同時最多 --max-per-ai 份
@@ -749,11 +763,20 @@ let skillList = [];
 function refreshSkills() {
   if (!skillsOn) return (skillList = []);
   try {
-    skillList = listSkills({ ws: workspace });
+    skillList = listSkills({ ws: workspace, packs: skillPacks });
   } catch {
     skillList = [];
   }
   return skillList;
+}
+/** PRD 開發的 PM 細問：勾了 Grill Me 就照它的問法（一題一題排好、每題附建議答案）；給 PM 的是原文 */
+function grillGuide() {
+  if (!skillsOn || !skillPacks.includes("grill-me")) return "";
+  try {
+    return readFileSync(path.join(PACK_ROOT, "mattpocock-skills", "grilling", "SKILL.md"), "utf8").slice(0, 4000);
+  } catch {
+    return "";
+  }
 }
 /** 這一輪要用的 skill：還沒做完的任務上標的，加上規劃/審查文字裡標的 */
 function skillsForTurn(text) {
@@ -776,7 +799,7 @@ function offerSkills(text) {
   setTimeout(() => {
     for (const a of asks) {
       try {
-        const r = searchSkills(a.keyword, local ? { local, sources: [{ name: L("示範來源（假的）", "Demo source (not real)"), url: DEMO_SRC }] } : {});
+        const r = searchSkills(a.keyword, local ? { local, sources: [{ name: L("示範來源（假的）", "Demo source (not real)"), url: DEMO_SRC }] } : { sources: [...skillSources(), ...packSources(skillPacks)] });
         for (const e of r.errors) if (!skillErrors.some((x) => x.source === e.source)) skillErrors.push(e);
         for (const c of r.candidates) {
           if (skillOffers.some((o) => o.id === c.id) || skillList.some((s) => s.name.toLowerCase() === c.name.toLowerCase())) continue;
@@ -813,7 +836,9 @@ function skillInput(body) {
   return { ok: true };
 }
 const skillState = () => ({
-  list: skillList.map(({ name, description, scope }) => ({ name, description, scope })),
+  list: skillList.map(({ name, description, scope, pack }) => (pack ? { name, description, scope, pack } : { name, description, scope })),
+  packs: packInfo(skillPacks),
+  direct: isDirect(),
   used: [...new Set(tasks.flatMap((t) => skillsInText(t.text)))],
   offers: skillOffers.map(({ id, name, description, sourceName, source, path: p, commit, scan, keyword, why, status, license }) => ({ id, name, description, sourceName, source, path: p, commit, scan, keyword, why, status, license })),
   installed: installedSkills(workspace).map(({ name, source, at }) => ({ name, source, at })),
@@ -1129,7 +1154,7 @@ if (v.resume) {
   leadName = pick(v.lead) ?? (v.swap ? "Codex" : "Claude");
   coderName = pick(v.coder) ?? (v.lead && !v.coder ? (leadName === "Claude" ? "Codex" : "Claude") : v.swap ? "Claude" : "Codex");
   maxRounds = Math.max(1, Number.parseInt(v.rounds ?? "3", 10) || 3);
-  journal.write({ type: "run_start", runId, goal, lead: leadName, coder: coderName, maxRounds, mock: v.mock, rulesHash, accounts: accountNames, models: modelInfo, line: devLine });
+  journal.write({ type: "run_start", runId, goal, lead: leadName, coder: coderName, maxRounds, mock: v.mock, rulesHash, accounts: accountNames, models: modelInfo, line: devLine, ...(skillPacks.length ? { skillPacks } : {}) });
   const stamp = new Date().toLocaleString("zh-TW", { hour12: false });
   if (!existsSync(logMd)) writeFileSync(logMd, L(`# 協作交接簿\n`, `# Handoff log\n`), "utf8");
   appendFileSync(logMd, L(`\n---\n\n# 新任務（${stamp}）\n\n**目標：** ${goal}\n\n規劃/審查：${leadName}　實作：${coderName}\n`, `\n---\n\n# New task (${stamp})\n\n**Goal:** ${goal}\n\nPlan/review: ${leadName} · Build: ${coderName}\n`), "utf8");
@@ -1515,7 +1540,7 @@ This round, please:
 1. Look at what's in the folder now.
 2. Write an implementation plan: steps, files to create or change, and acceptance criteria (what counts as done).${existsSync(specFile) ? " The plan must follow the spec (SPEC.md)." : ""}
 3. Don't change any files yourself this round.
-4. Include a task list, one item per line in the form "- [ ] A01 task" (one case ID per item), each small enough to finish in one round (if a list already exists, keep its modules and case IDs and number new items after them). ${modulesRule(modules, true, { fields: guardOn || swarmOn })}${poolAsk()}${swarmOn ? queenAsk(true) : ""}${skillsOn ? skillAsk(refreshSkills(), true) : ""}
+4. Include a task list, one item per line in the form "- [ ] A01 task" (one case ID per item), each small enough to finish in one round (if a list already exists, keep its modules and case IDs and number new items after them). ${modulesRule(modules, true, { fields: guardOn || swarmOn })}${poolAsk()}${swarmOn ? queenAsk(true) : ""}${skillsOn ? skillAsk(refreshSkills(), true, { direct: isDirect() }) : ""}
 End with a section starting "Instructions for ${coder.name}:" that says clearly what they should do.`;
   }
   const prior = doneWork.length ? "\n（這是接續之前中斷的任務，請先看交接簿和資料夾現況，在現有成果上規劃。）" : "";
@@ -1525,7 +1550,7 @@ End with a section starting "Instructions for ${coder.name}:" that says clearly 
 1. 先看看資料夾裡現在有什麼。
 2. 寫出實作計畫：步驟、要建立或修改的檔案、驗收標準（怎樣算做完）。${existsSync(specFile) ? "計畫要照規格書（SPEC.md）。" : ""}
 3. 這一輪不要自己改任何檔案。
-4. 附上任務清單，每項一行、用「- [ ] A01 任務」的格式（每項一個案號），每項小到一輪做得完（已經有清單就沿用原本的模組和案號，新的往後編）。${modulesRule(modules, false, { fields: guardOn || swarmOn })}${poolAsk()}${swarmOn ? queenAsk(false) : ""}${skillsOn ? skillAsk(refreshSkills(), false) : ""}
+4. 附上任務清單，每項一行、用「- [ ] A01 任務」的格式（每項一個案號），每項小到一輪做得完（已經有清單就沿用原本的模組和案號，新的往後編）。${modulesRule(modules, false, { fields: guardOn || swarmOn })}${poolAsk()}${swarmOn ? queenAsk(false) : ""}${skillsOn ? skillAsk(refreshSkills(), false, { direct: isDirect() }) : ""}
 最後用一段「給 ${coder.name} 的指示：」開頭的文字，清楚交代對方要做什麼。`;
 }
 
@@ -1539,7 +1564,7 @@ ${clip(lastFromLead)}
 
 Follow the instructions above and do the work in the working folder (create or change files). Don't do anything beyond the goal.
 If something half-done is already in the folder, look at it first and carry on from there instead of starting over.
-${tasks.some((t) => !t.done) ? `This round, work first on the unfinished items on the task list:\n${tasks.filter((t) => !t.done).slice(0, 8).map((t) => `- ${t.id ? t.id + " " : ""}${t.text}`).join("\n")}\n` : ""}When done, report briefly, item by item with case IDs (for example "A01 done: …", "A02 still missing: …"): which files you changed, how you checked it works, and what isn't done yet.${guardOn ? leanRules(true) : ""}${failingTests(true)}${skillsOn ? skillBodies(skillsForTurn(lastFromLead), skillList, true) : ""}`;
+${tasks.some((t) => !t.done) ? `This round, work first on the unfinished items on the task list:\n${tasks.filter((t) => !t.done).slice(0, 8).map((t) => `- ${t.id ? t.id + " " : ""}${t.text}`).join("\n")}\n` : ""}When done, report briefly, item by item with case IDs (for example "A01 done: …", "A02 still missing: …"): which files you changed, how you checked it works, and what isn't done yet.${guardOn ? leanRules(true) : ""}${failingTests(true)}${skillsOn ? skillBodies(skillsForTurn(lastFromLead), skillList, true, { direct: isDirect() }) : ""}`;
   return `${common(coder, lead, "實作者")}
 
 這是第 ${round} 次實作。${lead.name} 最新的${round === 1 ? "計畫" : "審查意見"}如下：
@@ -1549,7 +1574,7 @@ ${clip(lastFromLead)}
 
 請照上面的指示在工作資料夾裡動手完成（建立或修改檔案）。不要做目標以外的事。
 如果資料夾裡已經有做到一半的東西，先看清楚再接著做，不要整個重來。
-${tasks.some((t) => !t.done) ? `這一輪優先處理任務清單裡還沒完成的：\n${tasks.filter((t) => !t.done).slice(0, 8).map((t) => `- ${t.id ? t.id + " " : ""}${t.text}`).join("\n")}\n` : ""}做完後簡短回報（逐項帶案號，例如「A01 完成：…」「A02 還差：…」）：改了哪些檔案、怎麼確認它能用、還有什麼沒做到。${guardOn ? leanRules(false) : ""}${failingTests(false)}${skillsOn ? skillBodies(skillsForTurn(lastFromLead), skillList, false) : ""}`;
+${tasks.some((t) => !t.done) ? `這一輪優先處理任務清單裡還沒完成的：\n${tasks.filter((t) => !t.done).slice(0, 8).map((t) => `- ${t.id ? t.id + " " : ""}${t.text}`).join("\n")}\n` : ""}做完後簡短回報（逐項帶案號，例如「A01 完成：…」「A02 還差：…」）：改了哪些檔案、怎麼確認它能用、還有什麼沒做到。${guardOn ? leanRules(false) : ""}${failingTests(false)}${skillsOn ? skillBodies(skillsForTurn(lastFromLead), skillList, false, { direct: isDirect() }) : ""}`;
 }
 
 /** 上一棒的測試沒過：實作者要先修 */
@@ -2549,7 +2574,7 @@ async function specInterview() {
       const final = specState.round >= CLARIFY_ROUNDS - 1;
       specState.stage = !final && specState.round === ARCH_ROUND ? "arch" : "";
       const prd = readIf(prdFile, 30000);
-      const prompt = clarifyPrompt({ agentName: pmName ?? origRoles.lead, goal, qa, round: specState.round, extra, draft: specState.draft, prd });
+      const prompt = clarifyPrompt({ agentName: pmName ?? origRoles.lead, goal, qa, round: specState.round, extra, draft: specState.draft, prd, grill: grillGuide() });
       const res = await pmRun(prompt, mockPm("clarify", { goal, round: specState.round, prd }));
       specState.busy = false;
       if (stopper.signal.aborted) await finish("stopped", L("■ 已緊急停止（在寫規格書的時候）。", "■ Emergency stop (while writing the spec)."));

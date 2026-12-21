@@ -4,6 +4,15 @@
 
 What changed in each SoCollab version, newest first. For installing and using it, see the [README](README.en.md).
 
+## v0.31.0
+
+- **Three popular skill packs built in**: three widely starred skill packs from GitHub now ship inside SoCollab as unmodified copies, each with its original license (all MIT): **Grill Me** ([mattpocock/skills](https://github.com/mattpocock/skills) by Matt Pocock), **Superpowers** ([obra/superpowers](https://github.com/obra/superpowers) by Jesse Vincent) and **ECC** ([affaan-m/ECC](https://github.com/affaan-m/ECC) by Affaan Mustafa). Originals, licenses and sources are in `third_party/skills/`.
+- **None ticked by default**: once "AIs pick their own skills" is on in the launcher, three cards appear below it; tick the packs you want (remembered). Or add `--skill-packs grill-me,superpowers,ecc` (`all` means all three; it also turns skills on). `node collab.mjs skill packs` lists the packs and their sources.
+- **Sources shown everywhere**: the launcher cards, the dashboard's "Skills" window, the planner's list and the work ticket for the building AI all show each built-in skill's pack, repository, author and license.
+- **Both lines keep their rules**: Grill Me and Superpowers' `brainstorming` stop to ask you, so they're used on the PRD line only; with Grill Me ticked, the PM's questions follow its style too (ordered one by one, each with a suggested answer). **Direct never stops to ask you because of a skill**: skills that ask aren't listed, and where other skills tell the AI to ask a person, it decides and lists it under "Decisions I made myself".
+- **ECC: the core 10 bundled**: ECC has 300+ skills (about 8 MB); bundling all of them would make the planner's list far too long, so the 10 most useful language-neutral coding skills are bundled (tests, verification, code style, security, APIs, error handling, front and back end). With ECC ticked, other ECC skills are looked up in its GitHub when the planner suggests one, scanned first, and installed only after you press Install. Superpowers bundles its 8 core coding-workflow skills; the ones tied to Claude Code-only features are left out.
+- If your project or computer has a skill with the same name, yours is used instead of the built-in one.
+
 ## v0.30.0
 
 - **Direct and PRD are now two separate lines**: "How to develop" on the launcher is two cards instead of a dropdown. Before, "Start right away" still stopped partway: after sign-off it waited at the milestone for you to press Close out, it asked you whom to switch to when an AI ran out of quota, and the rules told the AIs to ask you when information was missing. Now **Direct** builds straight through to sign-off without stopping to ask you.

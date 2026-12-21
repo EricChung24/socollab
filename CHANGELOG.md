@@ -4,6 +4,15 @@
 
 SoCollab 每一版改了什麼，最新的在最上面。怎麼安裝、怎麼用，看 [README](README.md)。
 
+## v0.31.0
+
+- **內建三套熱門 skill 包**：把 GitHub 上收藏很多的三套 skill 放進 SoCollab，原文照抄沒改，每一套都附原本的授權（三套都是 MIT）：**Grill Me**（[mattpocock/skills](https://github.com/mattpocock/skills)，作者 Matt Pocock）、**Superpowers**（[obra/superpowers](https://github.com/obra/superpowers)，作者 Jesse Vincent）、**ECC**（[affaan-m/ECC](https://github.com/affaan-m/ECC)，作者 Affaan Mustafa）。原文、授權和出處在 `third_party/skills/`。
+- **預設不勾**：啟動頁「AI 自己挑 skill」打開後，底下多三張卡，勾要用的那幾套（會記住）；或加 `--skill-packs grill-me,superpowers,ecc`（`all` 是三套都用，會一起打開 skill 功能）。`node collab.mjs skill packs` 列出三套和出處。
+- **到處標出處**：啟動頁卡片、儀表板「Skill」視窗、規劃那一棒的清單、交給動手 AI 的工單，每份內建 skill 都寫屬於哪一套、倉庫、作者、授權。
+- **兩條線照規矩**：Grill Me 和 Superpowers 的 `brainstorming` 會停下來問你，只用在 PRD 開發；勾了 Grill Me，PM 細問也照它的問法（一題一題排好、每題附建議答案）。**直接做不會因為 skill 停下來問你**：會問人的不列，其他 skill 叫 AI 去問人的地方改成自己決定、寫在「我自己決定的事」。
+- **ECC 只內建核心 10 個**：ECC 有三百多個 skill（約 8 MB），全部放會讓規劃清單太長，所以只放跟寫程式最相關、不分語言的 10 個（測試、驗證、程式風格、資安、API、錯誤處理、前後端）。勾了 ECC 以後，規劃者建議其他 skill 時會到 ECC 的 GitHub 找，一樣先掃描、你按了才裝。Superpowers 放寫程式流程的核心 8 個，跟 Claude Code 專用功能綁在一起的沒放。
+- 你專案或電腦上有同名的 skill 時，用你的，不用內建的。
+
 ## v0.30.0
 
 - **直接做和 PRD 開發拆成兩條線**：啟動頁「開發方式」從下拉選單改成兩張卡。以前選「直接開工」還是會在中間停下來：驗收通過後停在「階段成果」等你按結案、某位 AI 沒額度時問你要換誰、規則也叫 AI 資訊不夠就問你。現在**直接做**一路做到驗收通過，中間不停下來問你。
