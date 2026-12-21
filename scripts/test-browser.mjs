@@ -147,10 +147,11 @@ try {
     await L.page.click("#line-spec");
     ok(await L.page.$eval("#devmode", (el) => el.value) === "spec" && await L.page.$eval("#line-spec", (el) => el.getAttribute("aria-checked")) === "true", `${lang}：按「PRD 開發」那張卡就選到 PRD 開發`);
     await sleep(500);
-    ok(await L.page.$eval("#close-field", (el) => !el.hidden), `${lang}：PRD 開發才出現「做到一個段落時」`);
+    ok(await L.page.$eval("#close-field", (el) => !el.hidden && getComputedStyle(el).display !== "none"), `${lang}：PRD 開發才出現「做到一個段落時」`);
     await L.page.click("#line-direct");
     await sleep(500);
-    ok(await L.page.$eval("#devmode", (el) => el.value) === "direct" && await L.page.$eval("#close-field", (el) => el.hidden), `${lang}：換回「直接做」，「做到一個段落時」收起來`);
+    ok(await L.page.$eval("#devmode", (el) => el.value) === "direct" && await L.page.$eval("#close-field", (el) => el.hidden && getComputedStyle(el).display === "none"), `${lang}：換回「直接做」，「做到一個段落時」收起來`);
+    ok(await L.page.$eval("#devmode", (el) => getComputedStyle(el.closest(".sel")).display === "none"), `${lang}：兩張卡底下沒有多一個下拉選單`);
     await L.page.fill("#goal", "hello page");
     await L.page.fill("#ws", path.join(tmp, "ws-" + lang));
     await L.page.selectOption("#guardmode", { index: 1 }).catch(() => {});

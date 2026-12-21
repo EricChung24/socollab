@@ -169,6 +169,7 @@ try {
   {
     const src = readFileSync(path.join(ROOT, "lib", "launcher.mjs"), "utf8");
     ok(/id="line-direct"/.test(src) && /id="line-spec"/.test(src) && /role="radiogroup"/.test(src), "啟動頁：開發方式是兩張卡（直接做、PRD 開發）");
+    ok(/\.field\[hidden\], \.sel\[hidden\] \{ display: none; \}/.test(src), "啟動頁：藏起來的欄位和選單真的不顯示（hidden 蓋過 display）");
     ok(/id="close-field" hidden/.test(src) && /showAdapt\(\$\("close-field"\), spec\)/.test(src), "啟動頁：「做到一個段落時」只在 PRD 開發出現");
     ok(/body\.milestoneWait === true\) args\.push\("--milestone-wait"\)/.test(src), "啟動頁：milestoneWait 對到 --milestone-wait");
     const { parseDict } = await import("../lib/i18n.mjs");
