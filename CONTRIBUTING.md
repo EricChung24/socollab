@@ -119,4 +119,4 @@ SoCollab 的每一項需求都有固定的案號，AI 和人都靠它對齊：
 
 ## 授權
 
-送出的貢獻會以 [MIT 授權](LICENSE) 釋出。SoCollab 的名稱和 logo（`assets/`）是專案擁有者的品牌，不在 MIT 授權範圍內；粉圓體字型是 SIL OFL 1.1（見 `fonts/OFL.txt`）；介面小圖示是 Lucide（ISC，見 `third_party/lucide/LICENSE`）。要加新的小圖示，請從 Lucide 挑，加進 `lib/icons.mjs`，不要用授權不清楚的圖。
+送出的貢獻會以 [MIT 授權](LICENSE) 釋出。SoCollab 的名稱和 logo（`assets/`）是專案擁有者的品牌，不在 MIT 授權範圍內；粉圓體字型是 SIL OFL 1.1（見 `fonts/OFL.txt`）；介面小圖示是 Lucide（ISC，見 `third_party/lucide/LICENSE`）；按鈕、文字框、下拉、卡片這些元件的樣式是 Master UI（MIT，見 `third_party/master-ui/`，更新方法寫在那裡的 README）。要加新的小圖示，請從 Lucide 挑，加進 `lib/icons.mjs`，不要用授權不清楚的圖。

@@ -4,6 +4,14 @@
 
 SoCollab 每一版改了什麼，最新的在最上面。怎麼安裝、怎麼用，看 [README](README.md)。
 
+## v0.32.0
+
+- **介面元件換新**：啟動頁、儀表板、介紹頁的按鈕、文字框、下拉選單、分段切換（儀表板的分頁列、「編輯／排版預覽」）、卡片和標籤，換成一套做工一致的元件樣式（Master UI，MIT 授權，出處和授權見 README「授權」和 `third_party/master-ui/`）。按鈕有立體感、滑過會浮起來、按下會沉下去；文字框和下拉是凹進去的底、選到時有一圈主色光暈；卡片是一張張紙，邊線半像素、陰影很短；分頁列選中的那格會滑過去。
+- **顏色和排版照舊**：元件的顏色全部接到 v0.27 的色票，主要按鈕還是靛紫、緊急停止還是紅色實心、深色淺色切換照舊、對比照樣過 WCAG AA；每一塊的位置和大小沒動。SoCollab 的名稱、logo、像素角色、Lucide 圖示都沒換。
+- **多行文字框會自己長高**：目標、PRD、插話這些框照原本的高度起跳，字打多了框會跟著變高（最多 12 行，再多就捲動）。
+- **不連網**：元件樣式存在 repo 裡、直接放進頁面，不從 CDN 載入，離線也能用，CSP 不用多開網址。
+- 不改任何流程：只換外觀，每個按鈕做的事和 v0.31.0 一樣。
+
 ## v0.31.0
 
 - **內建三套熱門 skill 包**：把 GitHub 上收藏很多的三套 skill 放進 SoCollab，原文照抄沒改，每一套都附原本的授權（三套都是 MIT）：**Grill Me**（[mattpocock/skills](https://github.com/mattpocock/skills)，作者 Matt Pocock）、**Superpowers**（[obra/superpowers](https://github.com/obra/superpowers)，作者 Jesse Vincent）、**ECC**（[affaan-m/ECC](https://github.com/affaan-m/ECC)，作者 Affaan Mustafa）。原文、授權和出處在 `third_party/skills/`。

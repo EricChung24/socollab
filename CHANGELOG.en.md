@@ -4,6 +4,14 @@
 
 What changed in each SoCollab version, newest first. For installing and using it, see the [README](README.en.md).
 
+## v0.32.0
+
+- **New interface components**: buttons, text fields, dropdowns, segmented switches (the dashboard's tab bar and "Edit / Preview"), cards and badges on the launcher, the dashboard and the intro page now use one consistent set of component styles (Master UI, MIT license; source and license in the README's "License" section and `third_party/master-ui/`). Buttons are raised, lift on hover and sink when pressed; fields and dropdowns sit in a well with an accent-colored ring when focused; cards are sheets with a half-pixel edge and a short shadow; the tab bar's selected tab slides across.
+- **Same colors and layout**: every component color is hooked up to the v0.27 color tokens, so the main button is still indigo, emergency stop is still solid red, dark and light themes switch as before and contrast still passes WCAG AA; nothing moved or changed size. The SoCollab name, logo, pixel characters and Lucide icons are unchanged.
+- **Multi-line fields grow as you type**: the goal, PRD and note fields start at their old height and grow with the text (up to 12 lines, then they scroll).
+- **No network**: the component styles live in the repo and are inlined into the pages; nothing loads from a CDN, it works offline, and the CSP needs no new addresses.
+- No flow changes: only the look changed; every button does exactly what it did in v0.31.0.
+
 ## v0.31.0
 
 - **Three popular skill packs built in**: three widely starred skill packs from GitHub now ship inside SoCollab as unmodified copies, each with its original license (all MIT): **Grill Me** ([mattpocock/skills](https://github.com/mattpocock/skills) by Matt Pocock), **Superpowers** ([obra/superpowers](https://github.com/obra/superpowers) by Jesse Vincent) and **ECC** ([affaan-m/ECC](https://github.com/affaan-m/ECC) by Affaan Mustafa). Originals, licenses and sources are in `third_party/skills/`.

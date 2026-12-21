@@ -61,9 +61,15 @@ ok(found.length === 0, `沒有寫死的色碼${found.length ? `（${found.length
 const page = (f) => readFileSync(path.join(ROOT, "lib", f), "utf8");
 for (const f of ["dashboard.mjs", "launcher.mjs", "landing.mjs"]) {
   const s = page(f);
-  ok(/\$\{TOKENS_CSS\}\s*<\/style>/.test(s) && /\$\{THEME_BOOT_JS\}/.test(s) && /\$\{THEME_TOGGLE_JS\}/.test(s) && /data-theme-toggle/.test(s), `${f}：色票放在樣式最後面、有主題切換按鈕`);
+  // v0.32 起：色票是原本樣式（@layer socollab）的最後一段，後面接元件樣式和「元件色票接到 SoCollab 色票」那一段
+  ok(/\$\{TOKENS_CSS\}\s*\$\{UI_LAYER_CLOSE\}<\/style>/.test(s) && /\$\{THEME_BOOT_JS\}/.test(s) && /\$\{THEME_TOGGLE_JS\}/.test(s) && /data-theme-toggle/.test(s), `${f}：色票放在樣式最後面、有主題切換按鈕`);
 }
-ok(/\.btn\.primary, \.btn\.ok, \.btn\.go, \.btn\.main \{ background: var\(--accent\)/.test(TOKENS_CSS) && /\.tbtn, \.btn\.ib/.test(TOKENS_CSS), "按鈕只有三種：主要（主色實心）、次要、幽靈");
+{
+  // v0.32 起按鈕由元件樣式畫（third_party/master-ui）：主要＝btn-brand（主色實心）、次要＝btn、幽靈＝btn-quiet
+  const mui = readFileSync(path.join(ROOT, "third_party", "master-ui", "master-ui.css"), "utf8");
+  const { UI_ADAPTER_CSS } = await import("../lib/master-ui.mjs");
+  ok(/:is\(\.btn-brand,\.btn\.primary,\.btn\.ok,\.btn\.go,\.btn\.main/.test(mui) && /:is\(\.btn-quiet,\.tbtn/.test(mui) && UI_ADAPTER_CSS.includes("--color-brand: var(--accent)"), "按鈕只有三種：主要（主色實心）、次要、幽靈");
+}
 ok(/prefers-color-scheme: light/.test(TOKENS_CSS) && /data-theme="light"/.test(TOKENS_CSS) && /data-theme="dark"/.test(TOKENS_CSS), "深色、淺色、跟系統都有");
 {
   const tk = await import("../lib/tokens.mjs");
