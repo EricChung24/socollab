@@ -141,8 +141,16 @@ try {
     await L.page.route("**/api/start*", (route) => {
       let b = {};
       try { b = JSON.parse(route.request().postData() || "{}"); } catch {}
-      route.continue({ postData: JSON.stringify({ ...b, mock: true, lang }) });
+      route.continue({ postData: JSON.stringify({ ...b, mock: true, lang, milestoneWait: true }) }); // 直接做預設自動結案；這裡要停在階段成果把按鈕都按一次
     });
+    // 開發方式：兩條線兩張卡；PRD 開發才有「做到一個段落時」
+    await L.page.click("#line-spec");
+    ok(await L.page.$eval("#devmode", (el) => el.value) === "spec" && await L.page.$eval("#line-spec", (el) => el.getAttribute("aria-checked")) === "true", `${lang}：按「PRD 開發」那張卡就選到 PRD 開發`);
+    await sleep(500);
+    ok(await L.page.$eval("#close-field", (el) => !el.hidden), `${lang}：PRD 開發才出現「做到一個段落時」`);
+    await L.page.click("#line-direct");
+    await sleep(500);
+    ok(await L.page.$eval("#devmode", (el) => el.value) === "direct" && await L.page.$eval("#close-field", (el) => el.hidden), `${lang}：換回「直接做」，「做到一個段落時」收起來`);
     await L.page.fill("#goal", "hello page");
     await L.page.fill("#ws", path.join(tmp, "ws-" + lang));
     await L.page.selectOption("#guardmode", { index: 1 }).catch(() => {});
