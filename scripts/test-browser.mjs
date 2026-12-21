@@ -56,6 +56,27 @@ async function openPage(url) {
   return { ctx, page, ev };
 }
 
+/** 元件樣式（v0.32）真的套上去了：按鈕、下拉、卡片用元件的外觀，顏色從色票來 */
+async function checkComponents(page, label, sel) {
+  const r = await page.evaluate((sel) => {
+    const cs = (q) => { const el = document.querySelector(q); return el ? getComputedStyle(el) : null; };
+    const root = getComputedStyle(document.documentElement);
+    const probe = document.createElement("i"); probe.style.color = "var(--accent)"; document.body.appendChild(probe);
+    const accent = getComputedStyle(probe).color; probe.remove();
+    const brand = cs(sel.brand), field = cs(sel.field), sheet = cs(sel.sheet);
+    return {
+      brandToken: root.getPropertyValue("--color-brand").trim(),
+      accent, brandBg: brand && brand.backgroundColor, brandShadow: brand && brand.boxShadow,
+      fieldShadow: field && field.boxShadow, fieldBorder: field && field.borderTopWidth,
+      sheetShadow: sheet && sheet.boxShadow,
+    };
+  }, sel);
+  ok(r.brandToken === "var(--accent)" || /^#|^rgb|^oklch/.test(r.brandToken), `${label}：元件的主色接到 SoCollab 的色票`);
+  ok(r.brandBg === r.accent && r.brandShadow && r.brandShadow !== "none", `${label}：主要按鈕是主色實心、有立體陰影（${r.brandBg}）`);
+  ok(r.fieldShadow && r.fieldShadow !== "none" && r.fieldBorder === "0px", `${label}：輸入欄位是凹進去的樣子（元件畫的，不是舊的邊框）`);
+  ok(r.sheetShadow && r.sheetShadow !== "none", `${label}：卡片是元件的紙張樣子（有輪廓和短陰影）`);
+}
+
 /** 把畫面上看得到、可以按的每一個按鈕都按一次，檢查有沒有反應 */
 async function sweep(p, label) {
   const { page, ev } = p;
@@ -134,6 +155,11 @@ try {
     const L = await openPage(url);
     await L.page.waitForSelector("#goal", { timeout: 15000 });
     await sleep(800);
+    for (const scheme of ["dark", "light"]) {
+      await L.page.emulateMedia({ colorScheme: scheme });
+      await checkComponents(L.page, `${lang}：啟動頁（${scheme === "dark" ? "深色" : "淺色"}）`, { brand: "#start", field: ".sel > select", sheet: ".card.reveal" });
+    }
+    await L.page.emulateMedia({ colorScheme: "dark" });
     await sweep(L, `${lang}-launcher`);
 
     // 按「開始」：用假 AI 跑（測試時把請求加上 mock）
@@ -193,6 +219,7 @@ try {
       await D.page.keyboard.press("Escape").catch(() => {});
       await sleep(200);
     } else ok(false, `${lang}：儀表板有 Skill 按鈕`);
+    await checkComponents(D.page, `${lang}：儀表板`, { brand: "#ms-close", field: "#note-text", sheet: ".agent" });
     // 冷卻和繼續：不在階段成果時才有；這裡只檢查按鈕存在
     await sweep(D, `${lang}-dashboard`);
 

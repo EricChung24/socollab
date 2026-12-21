@@ -1080,6 +1080,8 @@ socollab\
 ├─ lib\filemap.mjs        檔案架構節點圖：掃資料夾、找引用、畫圖
 ├─ lib\icons.mjs          介面小圖示（Lucide，ISC 授權，可商用），網頁會把按鈕上的 emoji 換成這套圖示
 ├─ third_party\lucide\LICENSE  Lucide 圖示的授權全文
+├─ lib\master-ui.mjs     按鈕、文字框、下拉、分段切換、卡片的元件樣式接到 SoCollab 的色票
+├─ third_party\master-ui\  元件樣式（Master UI，MIT 授權）：樣式檔、授權全文和出處
 ├─ third_party\skills\      內建 skill 包（Grill Me、Superpowers、ECC）的原文、授權和出處
 ├─ fonts\Huninn-Regular.ttf  jf open 粉圓（SIL OFL 1.1），fonts\OFL.txt 是它的授權
 ├─ fonts\SpaceGrotesk-*.ttf、JetBrainsMono-*.ttf  英文和數字用的字型（SIL OFL 1.1），授權在 fonts\OFL-*.txt
@@ -1195,3 +1197,4 @@ SoCollab 歡迎大家一起來做！不管是回報問題、提想法、改文�
 - 小章魚和小雲朵是這個專案自己畫的原創角色，不是 Anthropic 或 OpenAI 的官方 logo。
 - 內建的 skill 包不是 SoCollab 寫的，原文照抄、附原本的授權：**Grill Me**（[mattpocock/skills](https://github.com/mattpocock/skills)，Copyright (c) 2026 Matt Pocock）、**Superpowers**（[obra/superpowers](https://github.com/obra/superpowers)，Copyright (c) 2025 Jesse Vincent）、**ECC**（[affaan-m/ECC](https://github.com/affaan-m/ECC)，Copyright (c) 2026 Affaan Mustafa），三套都是 MIT 授權。授權全文和出處在 [third_party/skills/](third_party/skills/README.md)。
 - 按鈕、狀態和功能旁邊的小圖示來自 **[Lucide](https://lucide.dev)**（lucide-static 1.93.0）：Copyright (c) 2026 Lucide Icons and Contributors，以 ISC 授權，可以免費商用；其中幾個圖示來自 Feather（Copyright (c) 2013-present Cole Bemis，MIT 授權）。授權全文在 [third_party/lucide/LICENSE](third_party/lucide/LICENSE)，網頁的 CSS 裡也附一份。這些圖示只是一般介面圖示，SoCollab 的名稱、logo 和像素角色都沒有換，也不是 Lucide 的。
+- 按鈕、文字框、下拉選單、分段切換、卡片和標籤的元件樣式來自 **[Master UI](https://ui.master.co)**（@master/ui 2.5.0，https://github.com/master-co/ui ）：Copyright (c) Aoyue Design LLC.，以 MIT 授權，可以免費商用；元件裡的小圖示（例如下拉的箭頭）來自 Master Icons（MIT）。SoCollab 只放用到的幾個元件，樣式檔存在 repo 裡、不連網載入；授權全文、出處和改了什麼在 [third_party/master-ui/](third_party/master-ui/README.md)。顏色照 SoCollab 自己的色票，SoCollab 的名稱、logo、像素角色和 Lucide 圖示都沒有換，Master 的商標和 logo 也沒有用。
