@@ -288,6 +288,7 @@ At most 3 rounds of "build → review" (change it with `--rounds`). To swap role
 ## What it can do
 
 - **AIs take turns until the work passes**: one plans and reviews, one builds, until the review approves. Claude Code, Codex and Gemini CLI can each take either seat.
+- **Two lines: Direct and PRD**: "How to develop" on the launcher is two cards. **Direct**: write the goal and it builds straight through to sign-off without stopping to ask you; where a choice is needed, the AIs pick the most common, safest option and write it under "Decided myself" in each turn, and the PM's summary, the handoff and the PDF report gather them up; out of quota switches automatically, and sign-off closes out on its own. **PRD / spec** (`--spec` or `--prd`): the PM asks first and discusses the architecture, work starts once you confirm the spec, and each milestone waits for you to close out or give the next step. Safety stops such as protected files and security mode stay the same on both lines.
 - **Sub-agents split the work**: if you set sub-agents, every build turn is split into exactly that many parts, then merged back. Every part has labels (module, role, the case IDs it owns), parts with dependencies run in waves (tests wait for the feature), and when two parts change the same file, the part that owns it is kept. To stop parts waiting on each other, use the pipeline (`--pipeline`); the split table shows how long each part waited. On screen, little copies pop out and fly back when they're done.
 - **PM chat**: ask the PM what's happening at any time, or have it pass a change of direction to the AI that's working. The PM can only look; it can't edit files.
 - **Specs and PRDs**: the PM asks detailed questions and writes a spec, or you feed it a PRD (Markdown, Word, PDF, PowerPoint, web page), and work starts once you confirm. The spec is saved as `SPEC.md` in the workspace and the PRD as `.collab/PRD.md`, and every turn reads them. Every requirement gets a fixed case ID, grouped by feature into modules: A01 and A02 belong to module A (say, screens) and B01 to module B (say, back end).
@@ -958,9 +959,10 @@ After you edit it, both AIs reread and confirm it before their next turn. If eit
 | `--lang en` | Interface, messages and the PDF report in English, and the AIs are asked to reply in English (`zh` switches back; remembered) |
 | `--workers 3` | Older form: the AI that writes the code splits into 3 sub-agents |
 | `--perm full` | Permissions: `full` (default), `workspace`, `edits` (edit files only, most conservative) |
-| `--spec` | Spec mode (the PM asks in detail first; work starts when you press "Build from the spec") |
+| `--spec` | Take the PRD / spec line (the PM asks in detail and discusses the architecture; work starts when you press "Build from the spec"); without it, it's Direct, which builds straight to sign-off without asking you |
 | `--prd <file>` | Feed a PRD (md, txt, docx, pdf, pptx, html): the PM turns it into a spec and task list, and work starts after you confirm; with no goal given, the PRD's title is used |
-| `--auto-close` | Close out automatically at each milestone instead of waiting for you |
+| `--auto-close` | PRD line: close out automatically at each milestone instead of waiting for you (Direct always closes out on its own) |
+| `--milestone-wait` | Direct too: stop after sign-off and wait for you to close out or give the next step (default: don't wait) |
 | `--learn` | Learning mode: after each turn the PM explains in plain words what changed and why (can also be switched on the dashboard) |
 | `--check-url index.html` | After each build, check this URL or file in a real browser |
 | `--auto-switch` | When out of quota, switch account or AI without asking |

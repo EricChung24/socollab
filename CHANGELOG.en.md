@@ -4,6 +4,14 @@
 
 What changed in each SoCollab version, newest first. For installing and using it, see the [README](README.en.md).
 
+## v0.30.0
+
+- **Direct and PRD are now two separate lines**: "How to develop" on the launcher is two cards instead of a dropdown. Before, "Start right away" still stopped partway: after sign-off it waited at the milestone for you to press Close out, it asked you whom to switch to when an AI ran out of quota, and the rules told the AIs to ask you when information was missing. Now **Direct** builds straight through to sign-off without stopping to ask you.
+- **Direct decides and writes it down**: every work ticket tells the AIs the user won't answer questions; when information is missing or there are several ways to do it, they pick the most common, safest option and list it under "Decided myself" in their reply. The PM's summary gets a "Decided without asking you" section, and the handoff, the PDF report and the log record what SoCollab decided for you (automatic switching, automatic close-out).
+- **How Direct ends**: out of quota switches automatically to another account of the same AI or another AI; after sign-off it closes out on its own once the PM's summary is written; if the rounds run out without sign-off it ends and shows the `--resume -r` command for more rounds. To stop and wait for you as before, add `--milestone-wait`.
+- **The PRD line is unchanged**: with `--spec`, `--prd` or the "PRD / spec" card, the PM still asks first and discusses the architecture, work starts once you confirm the spec, and each milestone waits for you; the "At each milestone" choice only shows on the PRD line. `--resume` keeps the line the run started on. Safety stops such as protected files and security mode stay the same on both lines.
+- The dashboard's top right shows which line this run is on; when it closes out on its own, the milestone panel shows "closing out on its own" instead of the Close out / Keep going buttons.
+
 ## v0.29.0
 
 - **Smart merge (off by default)**: pick "On" under "Smart merge" on the launcher or add `--smart-merge`. Before, when two sub-agent parts changed the same file, only one was kept and the other part's version wasn't used at all. Now both are compared with the original they started from, and each part's edits go back into the main folder (like `git merge`); edits to two different lines next to each other merge too.

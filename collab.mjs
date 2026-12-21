@@ -97,7 +97,9 @@ const HELP = `
   --auto-switch              某一位沒額度時不問你，直接換：先換同一個 AI 的其他帳號，沒有就讓另一位 AI 接手
   --prd <檔案>               餵 PRD（需求文件：md、txt、docx、pdf、pptx、html）：PM 讀完整理成規格書和任務清單，
                              你確認後才開工（會自動用規格書模式；沒寫目標就用 PRD 的標題）
-  --spec                     規格書模式：PM 先細問、列選項讓你選，你按「照規格書開發」才開工（要開儀表板）
+  --spec                     走「PRD／規格書開發」這條線：PM 先細問、討論架構、列選項讓你選，你按「照規格書開發」才開工（要開儀表板）
+                             沒加 --spec、--prd 就是「直接做」：一路做到驗收通過，中間不停下來問你；
+                             要選的地方 AI 自己挑最穩的做法、寫在交接簿和報告；沒額度自動換人；驗收通過就自動結案
   --guard                    打開「品質守門」：每一棒實作完跑測試（沒過不能驗收）、標出跨模組修改、找重複程式碼、要求 AI 寫精簡（預設關閉）
   --pipeline                 子代理改用流水線：等的那份做完就馬上開工、每份做完馬上合併，不用一整批等（預設關閉，照原本一批一批）
   --max-per-ai <n>           流水線時，同一個 AI 同時最多開幾份（預設 3；超過的排隊，儀表板會寫原因）
@@ -107,7 +109,8 @@ const HELP = `
     --no-tests               品質守門打開時，不自動跑測試；--test-timeout 300 每個測試最多幾秒
   --skills                   打開「AI 自己挑 skill」（預設關閉，流程和原本一樣；啟動頁也有這個開關）
   --learn                    學習模式：每一棒做完，PM 用白話解說改了什麼、為什麼這樣做（會多用一些額度；儀表板也能開關）
-  --auto-close               做到一個段落時，PM 說明完成果就自動結案（預設等你按「結案」或交代下一步）
+  --auto-close               PRD 開發：做到一個段落時，PM 說明完成果就自動結案（預設等你按「結案」或交代下一步；直接做本來就會自動結案）
+  --milestone-wait           直接做也在驗收通過後停下來，等你按「結案」或交代下一步（預設不等）
   --resume                   讀收據，看上次停在哪，從最後完成的那一棒之後接著做
                              已結案的任務：--resume 加上新的需求，就會重新打開接著做
   --port <數字>              儀表板的連接埠（預設 7788）
@@ -200,7 +203,9 @@ Options:
   --auto-switch              When one AI runs out of quota, switch without asking: another account of the same AI first, otherwise another AI
   --prd <file>               Feed a PRD (md, txt, docx, pdf, pptx, html): the PM turns it into a spec and task list,
                              and work starts after you confirm (uses spec mode; without a goal, the PRD title is used)
-  --spec                     Spec mode: the PM asks detailed questions with options; work starts when you press "Build from spec" (needs the dashboard)
+  --spec                     Take the "PRD / spec" line: the PM asks detailed questions, discusses the architecture and gives options; work starts when you press "Build from spec" (needs the dashboard)
+                             Without --spec or --prd it's "Direct": it builds straight through to sign-off without stopping to ask you;
+                             where a choice is needed the AIs pick the safest option and write it in the log and report; out of quota switches automatically; sign-off closes out automatically
   --guard                    Turn on "quality guard": run tests after every build (no sign-off until they pass), flag cross-module changes, find duplicate code, ask for lean code (off by default)
   --pipeline                 Run sub-agents as a pipeline: a part starts as soon as the parts it waits for are done, and each part is merged as soon as it finishes, instead of waiting for a whole wave (off by default)
   --max-per-ai <n>           With --pipeline, how many parts one AI runs at once (default 3; the rest queue, and the dashboard says why)
@@ -210,7 +215,8 @@ Options:
     --no-tests               With the guard on, don't run tests automatically; --test-timeout 300 caps each test in seconds
   --skills                   Turn on "AIs pick their own skills" (off by default, so the flow stays as before; also a switch on the launcher)
   --learn                    Learning mode: after each turn the PM explains in plain words what changed and why (uses some extra quota; can also be switched on the dashboard)
-  --auto-close               At a milestone, close out automatically after the PM's summary (default: wait for "Close out" or your next step)
+  --auto-close               PRD line: at a milestone, close out automatically after the PM's summary (default: wait for "Close out" or your next step; Direct always closes out on its own)
+  --milestone-wait           Direct too: stop after sign-off and wait for "Close out" or your next step (default: don't wait)
   --resume                   Read the receipts and continue after the last finished turn
                              A closed task: --resume plus a new requirement reopens it
   --port <number>            Dashboard port (default 7788)
@@ -296,6 +302,7 @@ try {
       "codex-workers": { type: "string" },
       "gemini-workers": { type: "string" },
       "auto-close": { type: "boolean", default: false },
+      "milestone-wait": { type: "boolean", default: false },
       learn: { type: "boolean", default: false },
       skills: { type: "boolean", default: false },
       guard: { type: "boolean", default: false },
@@ -987,6 +994,10 @@ let modules = []; // 模組：{ letter, name, kind, auto?, locked? }（A 畫面�
 const pmChat = []; // PM 對話：{ id, from: "user"|"pm"|"system", text, at, relays?, urgent?, kind? }
 let pmName = null; // 誰在當 PM（預設是規劃/審查那位；沒額度會自動換）
 let specConfirmed = false; // 規格書模式：使用者按過「照規格書開發」
+// 兩條線：直接做（一路做到驗收通過，中間不停下來問你）和 PRD／規格書開發（PM 先問、討論架構、你確認才開工）
+let devLine = v.spec ? "prd" : "direct";
+const isDirect = () => devLine === "direct";
+const autoDecisions = []; // 直接做替你決定的事：{ at, text }
 let reopenRequest = ""; // 結案後又用 --resume 加了新需求
 let milestoneInfo = null; // 階段成果：{ busy, text, final, at }
 let pmBusy = false; // PM 正在想
@@ -1020,6 +1031,8 @@ if (v.resume) {
     reopenRequest = goal; // 重新打開：照新需求再做幾輪
   }
   runId = start.runId;
+  // 接著做：沿用上次那條線（舊的收據沒記：有確認過規格書就是 PRD 開發）
+  if (!v.spec) devLine = start.line === "prd" || start.line === "direct" ? start.line : events.some((e) => e.type === "spec_confirmed" || e.type === "spec_skipped") ? "prd" : "direct";
   if (goal && goal !== start.goal && !reopenRequest) console.log(c(DIM, "（--resume 會沿用上次的目標，這次輸入的目標先不用）"));
   goal = start.goal;
   leadName = start.lead;
@@ -1073,6 +1086,7 @@ if (v.resume) {
     if (e.type === "pm_msg") pmChat.push(e.msg);
     if (e.type === "pm_switch") pmName = e.to;
     if (e.type === "spec_confirmed" || e.type === "spec_skipped") specConfirmed = true;
+    if (e.type === "auto_decision") autoDecisions.push({ at: e.at, text: e.text });
   }
   // 插話：送出過、但還沒交給任何一棒的，這次接著送
   for (const e of events) {
@@ -1115,7 +1129,7 @@ if (v.resume) {
   leadName = pick(v.lead) ?? (v.swap ? "Codex" : "Claude");
   coderName = pick(v.coder) ?? (v.lead && !v.coder ? (leadName === "Claude" ? "Codex" : "Claude") : v.swap ? "Claude" : "Codex");
   maxRounds = Math.max(1, Number.parseInt(v.rounds ?? "3", 10) || 3);
-  journal.write({ type: "run_start", runId, goal, lead: leadName, coder: coderName, maxRounds, mock: v.mock, rulesHash, accounts: accountNames, models: modelInfo });
+  journal.write({ type: "run_start", runId, goal, lead: leadName, coder: coderName, maxRounds, mock: v.mock, rulesHash, accounts: accountNames, models: modelInfo, line: devLine });
   const stamp = new Date().toLocaleString("zh-TW", { hour12: false });
   if (!existsSync(logMd)) writeFileSync(logMd, L(`# 協作交接簿\n`, `# Handoff log\n`), "utf8");
   appendFileSync(logMd, L(`\n---\n\n# 新任務（${stamp}）\n\n**目標：** ${goal}\n\n規劃/審查：${leadName}　實作：${coderName}\n`, `\n---\n\n# New task (${stamp})\n\n**Goal:** ${goal}\n\nPlan/review: ${leadName} · Build: ${coderName}\n`), "utf8");
@@ -1152,6 +1166,7 @@ const publicState = () => ({
   custom: CUSTOM.map((a) => a.name),
   pauseRequested: status === "running" && isPaused(),
   swarm: swarmOn || undefined, smartMerge: smartOn || undefined, secure: secureOn || undefined, securityHold: securityHold || undefined,
+  line: devLine, autoDecisions: autoDecisions.length ? autoDecisions : undefined,
   stopping: stopper.signal.aborted && LIVE.has(status),
   notes: notes.map(({ id, text, to, deliveredTo }) => ({ id, text, to, deliveredTo })),
   turns: dashTurns,
@@ -1377,6 +1392,9 @@ if (dash) {
     ? `${L("另開 PowerShell 可以看原始紀錄", "Raw log in another PowerShell")}: Get-Content "${path.join(collabDir, coder.logName)}" -Wait -Encoding UTF8`
     : `${L("另開終端機可以看原始紀錄", "Raw log in another terminal")}: tail -f '${path.join(collabDir, coder.logName).replace(/'/g, "'\\''")}'`));
 }
+console.log(isDirect()
+  ? c(BOLD, L(`⚡ 直接做：一路做到驗收通過，中間不停下來問你${waitAtMilestone() ? "（--milestone-wait：驗收通過後等你結案）" : "；驗收通過就自動結案"}。AI 自己決定的事會寫在交接簿和報告`, `⚡ Direct: builds straight through to sign-off without stopping to ask you${waitAtMilestone() ? " (--milestone-wait: waits for you to close out after sign-off)" : "; it closes out on its own after sign-off"}. Whatever the AIs decide themselves goes in the log and the report`))
+  : c(BOLD, L("📝 PRD／規格書開發：PM 先問清楚、討論架構，你確認規格書後才開工", "📝 PRD / spec: the PM asks first and discusses the architecture; work starts once you confirm the spec")));
 console.log(c(DIM, "緊急停止：儀表板紅色按鈕、Ctrl+C，或在 .collab 裡建立 STOP 檔"));
 console.log(c(DIM, "插話：儀表板的留言框，或存成 .collab\\NOTE.txt　暫停：儀表板按鈕，或建立 .collab\\PAUSE"));
 console.log(c(DIM, L(`受保護的檔案（動到會先停下來問你）：${protectRules.map((r) => r.raw).join("、") || "（沒有設定）"}　規則檔：.collab\\PROTECT.txt`,
@@ -1405,9 +1423,31 @@ const common = (me, other, roleText) => (uiLang === "en" ? commonEn(me, other, r
 你已經確認過 .collab/RULES.md 的規則，這一輪一樣要遵守：
 <<<規則
 ${clip(rulesText, 3000)}
-規則>>>${hasSecretRules(rulesText) ? "" : `\n${secretRules()}`}${extraContext()}
+規則>>>${hasSecretRules(rulesText) ? "" : `\n${secretRules()}`}${extraContext()}${directRule(false)}
 請用繁體中文回覆。`);
 const ROLE_EN = { 規劃者: "planner", 實作者: "implementer", 審查者: "reviewer" };
+
+/**
+ * 直接做：使用者交代完就不會中途回答問題。規則第 9 條（卡住就問使用者）在這條線改成「自己決定、寫下來」；
+ * 安全界線照舊。PRD／規格書開發那條線不加這段，照原本可以問。
+ */
+function directRule(en) {
+  if (!isDirect()) return "";
+  return en
+    ? `\n\nThis run is "Direct": the user gave the goal and won't answer questions or confirm anything until it's done. Rule 9 works differently here: when information is missing or there are several ways to do it, pick the most common, safest option yourself and keep going. Don't ask the user questions in your reply, and don't write "should I…?", "please confirm…" or "let me know if…". Instead add a short section "Decided myself:" listing what you chose and why (one line each), so the user can change it later. The safety limits still hold: if a step is risky, skip it and say so in that section.`
+    : `\n\n這次是「直接做」：使用者交代完目標，到做完之前不會回答問題，也不會中途確認。規則第 9 條在這條線改成：資訊不夠或有好幾種做法時，自己選最常見、最穩的那個，接著做下去。不要在回覆裡問使用者問題，也不要寫「要不要我…」「請確認…」「需要的話告訴我」。改成在回覆裡加一段「我自己決定的事：」，一行一件，寫選了什麼、為什麼，讓使用者之後可以改。安全界線照舊：危險的事不做，寫在那一段說明。`;
+}
+/** 直接做替你決定的事（SoCollab 自己的，例如沒額度換人、驗收通過自動結案）：記在交接簿、交接文件和報告 */
+function autoDecide(text) {
+  autoDecisions.push({ at: new Date().toISOString(), text });
+  journal.write({ type: "auto_decision", runId, text });
+  console.log(c(DIM, L(`⚡ 直接做：${text}`, `⚡ Direct: ${text}`)));
+  try { appendFileSync(logMd, L(`\n> ⚡ 直接做（沒有停下來問你）：${text}\n`, `\n> ⚡ Direct (didn't stop to ask you): ${text}\n`), "utf8"); } catch {}
+}
+/** 做到一個段落要不要停下來等你：PRD 開發照「做到一個段落時」的選擇；直接做不等（--milestone-wait 才等） */
+function waitAtMilestone() {
+  return !v["auto-close"] && (!isDirect() || Boolean(v["milestone-wait"]));
+}
 const commonEn = (me, other, roleText) => `${me === other ? `You are ${me.name}. The other AI you were working with is out of quota for now, so you handle planning, building and review. Your role this round is "${ROLE_EN[roleText] || roleText}".` : `You are ${me.name}, working with another AI (${other.name}). Your role this round is "${ROLE_EN[roleText] || roleText}".`}
 Goal: ${goal}
 The working folder is the folder you're in now; work only inside it.
@@ -1415,7 +1455,7 @@ Handoff log: .collab/LOG.md (everything both sides said each round is there; rea
 You have already confirmed the rules in .collab/RULES.md; follow them this round too:
 <<<Rules
 ${clip(rulesText, 3000)}
-Rules>>>${hasSecretRules(rulesText) ? "" : `\n${secretRules()}`}${extraContext()}
+Rules>>>${hasSecretRules(rulesText) ? "" : `\n${secretRules()}`}${extraContext()}${directRule(true)}
 Reply in English.`;
 
 /** 每一棒都會帶上的：專案指示、規格書、匯入的資料、任務清單（每次重讀，使用者中途改了也會生效） */
@@ -2117,10 +2157,11 @@ async function quotaGate(agent, role, n, res) {
   const options = quotaOptions(agent);
   console.log("\n" + c("\x1b[33m" + BOLD, `⚠ ${agent.name} 沒有額度了${reset ? `（大約 ${reset} 恢復）` : ""}。`));
   let decision = null;
-  if (v["auto-switch"]) {
+  if (v["auto-switch"] || isDirect()) {
     const team = teamNames();
     decision = options.find((o) => o.id.startsWith("account:"))?.id ?? options.find((o) => o.id.startsWith("other:") && team.includes(o.id.slice(6)))?.id ?? null;
-    if (decision) console.log(c(DIM, `   --auto-switch：自動選「${options.find((o) => o.id === decision).label}」`));
+    if (decision) console.log(c(DIM, `   ${v["auto-switch"] ? "--auto-switch" : L("直接做", "Direct")}：自動選「${options.find((o) => o.id === decision).label}」`));
+    if (decision && !v["auto-switch"]) autoDecide(L(`${agent.name} 沒額度，自動選「${options.find((o) => o.id === decision).label}」`, `${agent.name} ran out of quota; picked "${options.find((o) => o.id === decision).label}" automatically`));
   }
   if (!decision) {
     quotaAsk = { n, agent: agent.name, role, reset, options, at: new Date().toISOString() };
@@ -2640,13 +2681,14 @@ function workForPm() {
 /** 做到一個段落：PM 白話說明成果，等你按「結案」或交代下一步 */
 async function milestone(final, message) {
   status = "milestone";
-  milestoneInfo = { busy: true, text: "", final, message, at: new Date().toISOString() };
+  // auto：說明完就自動結案（直接做、--auto-close），儀表板不放「結案／繼續做」按鈕
+  milestoneInfo = { busy: true, text: "", final, message, at: new Date().toISOString(), auto: !dash || !waitAtMilestone() || undefined };
   banner(final ? "🎉 階段成果" : "△ 階段成果（還沒全部通過）");
   console.log(c(final ? "\x1b[32m" : "\x1b[33m", message));
   const sum = buildSummary();
   const res = await pmRun(
-    milestonePrompt({ agentName: pmName ?? origRoles.lead, goal, spec: readIf(specFile, 4000), tasks, modules, work: workForPm(), changes: describeChanges(sum.changes), site: lastSite ? siteSummary(lastSite).slice(0, 500) : "", final }),
-    mockPm("milestone", { goal }),
+    milestonePrompt({ agentName: pmName ?? origRoles.lead, goal, spec: readIf(specFile, 4000), tasks, modules, work: workForPm(), changes: describeChanges(sum.changes), site: lastSite ? siteSummary(lastSite).slice(0, 500) : "", final, direct: isDirect(), decisions: autoDecisions.map((d) => d.text) }),
+    mockPm("milestone", { goal, direct: isDirect() }),
   );
   const text = res.ok ? stripFenced(res.text) : L(`## 做了什麼\n${message}\n\n資料夾的變化：${describeChanges(sum.changes)}\n\n（PM 這次沒寫成說明：${String(res.error ?? "").split("\n")[0].slice(0, 120)}）`, `## What was done\n${message}\n\nFolder changes: ${describeChanges(sum.changes)}\n\n(The PM didn't write a summary this time: ${String(res.error ?? "").split("\n")[0].slice(0, 120)})`);
   milestoneInfo = { ...milestoneInfo, busy: false, text };
@@ -2655,7 +2697,10 @@ async function milestone(final, message) {
   pmPush("pm", text, { by: pmName ?? origRoles.lead, kind: "milestone" });
   appendFileSync(logMd, L(`\n## 📣 階段成果（PM 說明）\n\n${text}\n`, `\n## 📣 Milestone (PM summary)\n\n${text}\n`), "utf8");
   console.log("\n" + text + "\n");
-  if (!dash || v["auto-close"]) return { action: "close" };
+  if (!dash || !waitAtMilestone()) {
+    if (isDirect() && dash) autoDecide(L("驗收通過，PM 說明完就自動結案（直接做不停下來問你；之後想加功能用 --resume 加新需求）", "Signed off; closed out automatically after the PM's summary (Direct doesn't stop to ask you; to add features later, use --resume with a new requirement)"));
+    return { action: "close" };
+  }
   console.log(c(BOLD, "儀表板按「結案」，或寫下接下來要做什麼再按「繼續做」。（也可以在 .collab 建立 CLOSE 檔結案）"));
   milestoneAction = null;
   if (existsSync(closeFile)) rmSync(closeFile, { force: true });
@@ -2679,11 +2724,19 @@ async function milestone(final, message) {
   }
   return a;
 }
+/** 交接文件裡「直接做」那一段：這次沒有停下來問你，替你決定了哪些事 */
+function directDoc(en) {
+  if (!isDirect()) return "";
+  const list = autoDecisions.map((d) => `- ${d.text}`).join("\n");
+  return en
+    ? `\n## Direct (nothing stopped to ask you)\nWhat SoCollab decided for you:\n${list || "- Nothing"}\nWhat the AIs decided themselves is under "Decided myself" in each turn of .collab/LOG.md.\n`
+    : `\n## 直接做（中間沒有停下來問你）\nSoCollab 替你決定的事：\n${list || "- 沒有"}\nAI 自己決定的事寫在交接簿（.collab/LOG.md）每一棒的「我自己決定的事」。\n`;
+}
 /** 結案：寫交接文件、存報告、收掉子代理，然後結束 */
 async function closeProject(final, message) {
   await closeStep("handoff");
   const sum = buildSummary();
-  const doc = uiLang === "en" ? `# Handoff document: ${goal}\n\n_Closed: ${fmtDateTime()} · ${final ? "accepted" : "some items not yet passed"}_\n\n${milestoneInfo?.text ?? ""}\n\n## Numbers\n- ${sum.turns} turns, ${sum.rounds} rounds in total; AI working time ${fmtSecs(sum.totalSecs)}\n- Folder changes: ${describeChanges(sum.changes)}\n${tasks.length ? `\n## Task list (${tasks.filter((t) => t.done).length}/${tasks.length})\n${taskBlock(tasks, modules)}\n` : ""}${existsSync(specFile) ? "\nSpec: SPEC.md in the working folder\n" : ""}${previewInfo?.published ? `\nPreview link: ${previewInfo.published.url}\n` : ""}\nTo add features later: node collab.mjs --resume -w "${workspace}" "new requirement"\n` : `# 交接文件：${goal}\n\n_結案時間：${new Date().toLocaleString("zh-TW", { hour12: false })}　·　${final ? "驗收通過" : "還有沒通過的項目"}_\n\n${milestoneInfo?.text ?? ""}\n\n## 數字\n- 總共 ${sum.turns} 棒、${sum.rounds} 輪，AI 實際工作 ${fmtSecs(sum.totalSecs)}\n- 資料夾變化：${describeChanges(sum.changes)}\n${tasks.length ? `\n## 任務清單（${tasks.filter((t) => t.done).length}/${tasks.length}）\n${taskBlock(tasks, modules)}\n` : ""}${existsSync(specFile) ? "\n規格書：工作資料夾的 SPEC.md\n" : ""}${previewInfo?.published ? `\n預覽網址：${previewInfo.published.url}\n` : ""}\n之後想加功能：node collab.mjs --resume -w "${workspace}" "新的需求"\n`;
+  const doc = uiLang === "en" ? `# Handoff document: ${goal}\n\n_Closed: ${fmtDateTime()} · ${final ? "accepted" : "some items not yet passed"}_\n\n${milestoneInfo?.text ?? ""}\n\n## Numbers\n- ${sum.turns} turns, ${sum.rounds} rounds in total; AI working time ${fmtSecs(sum.totalSecs)}\n- Folder changes: ${describeChanges(sum.changes)}\n${tasks.length ? `\n## Task list (${tasks.filter((t) => t.done).length}/${tasks.length})\n${taskBlock(tasks, modules)}\n` : ""}${directDoc(true)}${existsSync(specFile) ? "\nSpec: SPEC.md in the working folder\n" : ""}${previewInfo?.published ? `\nPreview link: ${previewInfo.published.url}\n` : ""}\nTo add features later: node collab.mjs --resume -w "${workspace}" "new requirement"\n` : `# 交接文件：${goal}\n\n_結案時間：${new Date().toLocaleString("zh-TW", { hour12: false })}　·　${final ? "驗收通過" : "還有沒通過的項目"}_\n\n${milestoneInfo?.text ?? ""}\n\n## 數字\n- 總共 ${sum.turns} 棒、${sum.rounds} 輪，AI 實際工作 ${fmtSecs(sum.totalSecs)}\n- 資料夾變化：${describeChanges(sum.changes)}\n${tasks.length ? `\n## 任務清單（${tasks.filter((t) => t.done).length}/${tasks.length}）\n${taskBlock(tasks, modules)}\n` : ""}${directDoc(false)}${existsSync(specFile) ? "\n規格書：工作資料夾的 SPEC.md\n" : ""}${previewInfo?.published ? `\n預覽網址：${previewInfo.published.url}\n` : ""}\n之後想加功能：node collab.mjs --resume -w "${workspace}" "新的需求"\n`;
   try {
     writeFileSync(handoffFile, redact(doc), "utf8");
   } catch {}
@@ -3164,7 +3217,10 @@ while (Math.ceil(step / 2) <= maxRounds) {
   }
   step++;
   if (Math.ceil(step / 2) > maxRounds) {
-    if (!dash || v["auto-close"]) break;
+    if (!dash || !waitAtMilestone()) {
+      if (isDirect() && dash) autoDecide(L(`跑完 ${maxRounds} 輪還沒通過，直接做不停下來問你，先結束；要多給輪數用 --resume -r ${maxRounds + 2}`, `${maxRounds} rounds done without sign-off; Direct doesn't stop to ask you, so the run ends here. For more rounds use --resume -r ${maxRounds + 2}`));
+      break;
+    }
     await atMilestone(false, `△ 跑完 ${maxRounds} 輪還沒通過。最後的審查意見在交接簿裡。`, maxRounds);
   }
 }

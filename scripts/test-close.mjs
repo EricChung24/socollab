@@ -21,7 +21,7 @@ async function startRun(name, extra = [], { files = 0, closeLinger = "0", lang =
   const ws = path.join(tmp, name);
   mkdirSync(ws, { recursive: true });
   const port = 20000 + Math.floor(Math.random() * 20000);
-  const child = spawn(process.execPath, [path.join(ROOT, "collab.mjs"), "--mock", "--no-open", "--lang", lang, "--port", String(port), ...extra, "-w", ws, "hello page"], {
+  const child = spawn(process.execPath, [path.join(ROOT, "collab.mjs"), "--mock", "--no-open", "--lang", lang, "--port", String(port), "--milestone-wait", ...extra, "-w", ws, "hello page"], {
     env: { ...CLEAN, COLLAB_MOCK_BULK: String(files), COLLAB_MOCK_DELAY: "20", NO_COLOR: "1", COLLAB_DASH_LINGER_MS: "300", COLLAB_CLOSE_LINGER_MS: closeLinger, COLLAB_ACCOUNTS_DIR: path.join(tmp, "home", "accounts") },
     stdio: ["ignore", "pipe", "pipe"],
   });
