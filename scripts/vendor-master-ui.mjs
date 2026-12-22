@@ -32,21 +32,35 @@ const PICK = [
   ["segmented", /^\.segmented\b/],
   ["badge", /^\.badge\b/],
   ["badge-label", /^\.badge-label\b/],
+  ["slider", /^\.slider\b/],
 ];
 
 // ── SoCollab 原本的 class → Master UI 的元件（只在元件段落裡換，色票不動）──
 const TEXT_INPUTS = "input:not([type]),input[type=text],input[type=password],input[type=search],input[type=url],input[type=email],input[type=number],textarea";
 const ALIAS = {
   // 按鈕：一般（次要）、主要（SoCollab 的靛紫＝btn-brand）、幽靈（工具列）、危險（紅色實心）、大小
-  "btn": ".tbtn,.pause,button.stop,.theme-btn,.rawbtn,button.copy",
+  "btn": ".tbtn,.pause,button.stop,.theme-btn,.rawbtn,button.copy,.pbtn",
   "btn-brand": ".btn.primary,.btn.ok,.btn.go,.btn.main,#report.tbtn,.pause.on",
   "btn-quiet": ".tbtn:not(#report),.btn.ib,.theme-btn,button.copy",
   "btn-primary": ".btn.danger,.btn.bad,button.stop",
   "btn-danger": ".btn.danger,.btn.bad,button.stop",
   "btn-sm": ".btn.sm,.btn.small,.tbtn,.theme-btn,.rawbtn,button.copy",
+  "btn-xs": ".pbtn",
   "btn-lg": ".btn.big,.btn.go,.btn.main,.stopbar .stop,.stopbar .pause",
   // 卡片、面板：同一種「紙」（平面、半像素邊線、短陰影）
-  "sheet": ".panel,.card,.hud-cell,.agent,.pmwrap>section,.nowbar",
+  "sheet": ".panel,.card,.hud-cell,.agent,.pmwrap>section,.nowbar,.line,details.turn,.morepanel,.dock,.modal-in",
+  // 浮在畫面上的：「⋯ 更多」選單、底部的開始列、彈出視窗
+  "sheet-floating": ".morepanel,.dock,.modal-in",
+  // 卡片裡面再分一格的（子代理、帳號、PRD、進階設定、分工表）：凹進去的一格
+  "well": ".pod,.acc,.prd.fold,.card details.more,details.cai,.wtab",
+  // 標籤：膠囊形，狀態用語意色
+  "badge-pill": ".badge",
+  "badge-success": ".badge.b-ok,.badge.b-appr",
+  "badge-warning": ".badge.b-warn",
+  "badge-info": ".badge.b-cool,.badge.b-run",
+  "badge-danger": ".badge.b-bad",
+  // 拉桿（音量、重播位置）
+  "slider": "input[type=range]",
   // 文字框、下拉
   "input": TEXT_INPUTS,
   "input-auto": "textarea",
@@ -56,7 +70,7 @@ const ALIAS = {
   "segmented-item": ".tabbar>.tab,.seg>button,.pmwrap .tabs>button",
 };
 // 和 SoCollab 撞名、但這次不用的 class：改名，免得誤套
-const RENAME = ["field", "field-hint", "field-caps", "field-error", "field-help", "fieldset", "fieldset-legend", "check", "tray", "well", "toolbar", "group"];
+const RENAME = ["field", "field-hint", "field-caps", "field-error", "field-help", "fieldset", "fieldset-legend", "check", "tray", "toolbar", "group"];
 
 // ── 切成最外層的一段一段（跳過註解和字串）──
 function topLevel(s) {

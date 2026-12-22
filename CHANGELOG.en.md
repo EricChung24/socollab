@@ -10,6 +10,12 @@ What changed in each SoCollab version, newest first. For installing and using it
 - **Same colors and layout**: every component color is hooked up to the v0.27 color tokens, so the main button is still indigo, emergency stop is still solid red, dark and light themes switch as before and contrast still passes WCAG AA; nothing moved or changed size. The SoCollab name, logo, pixel characters and Lucide icons are unchanged.
 - **Multi-line fields grow as you type**: the goal, PRD and note fields start at their old height and grow with the text (up to 12 lines, then they scroll).
 - **No network**: the component styles live in the repo and are inlined into the pages; nothing loads from a CDN, it works offline, and the CSP needs no new addresses.
+- **Consistent across the page**: the "⋯ More" menu, the Versions / Docs / File map windows and the launcher's bottom start bar are all the same floating sheet; boxes inside a card (sub-agents, accounts, PRD, advanced settings, the split table) are wells, with the AI's color still along the top; the two "How to develop" cards use the same card, with an accent ring around the chosen one.
+- **Badges show their status by color**: the badges on each turn are pills; done and APPROVED are green, out of quota is yellow, failed and stopped are red, cooled down and running are blue.
+- **Consistent toggles**: "Motion" and "Sound" in the toolbar both look pressed when on; the volume and replay-position sliders use the same set.
+- **A new feel**: in light mode the background is a warm off-white paper, cards are white sheets with a thin line (the shadow is barely there) and there's a bit more room; small text such as labels, hints, times, table headers and tabs uses a monospaced face (Chinese stays in Huninn); gauge numbers are larger and lighter; the dashboard tab bar's selected tab is solid accent.
+- **A pixel landscape along the top**: the dashboard and the launcher get an original pixel landscape strip drawn in code: a day sky with clouds and distant hills in light mode, and a moon and stars at night in dark mode; the clouds drift slowly, stay still with Motion off, and fade into the page so nothing covers the text.
+- Fixed two small issues from the component switch: the collapsed PRD box still showed "Edit / Preview", and each turn's "Raw" button had dropped into the content instead of sitting at the top right.
 - No flow changes: only the look changed; every button does exactly what it did in v0.31.0.
 
 ## v0.31.0
