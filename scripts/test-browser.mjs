@@ -160,6 +160,9 @@ try {
       await checkComponents(L.page, `${lang}：啟動頁（${scheme === "dark" ? "深色" : "淺色"}）`, { brand: "#start", field: ".sel > select", sheet: ".card.reveal" });
     }
     await L.page.emulateMedia({ colorScheme: "dark" });
+    // 元件不能蓋掉原本的位置和隱藏：開始列黏在底部、PRD 收起時不露出「編輯／排版預覽」
+    ok(await L.page.$eval("#dock", (el) => getComputedStyle(el).position) === "sticky", `${lang}：底部的開始列還是黏在畫面底部`);
+    ok(await L.page.$eval("#prd-box", (box) => !box.classList.contains("fold") || getComputedStyle(box.querySelector(".seg")).display === "none"), `${lang}：PRD 收起時不露出「編輯／排版預覽」`);
     await sweep(L, `${lang}-launcher`);
 
     // 按「開始」：用假 AI 跑（測試時把請求加上 mock）
@@ -220,6 +223,8 @@ try {
       await sleep(200);
     } else ok(false, `${lang}：儀表板有 Skill 按鈕`);
     await checkComponents(D.page, `${lang}：儀表板`, { brand: "#ms-close", field: "#note-text", sheet: ".agent" });
+    ok(await D.page.$eval(".morepanel", (el) => getComputedStyle(el).position) === "absolute", `${lang}：「⋯ 更多」選單浮在畫面上，不會把版面撐開`);
+    ok(await D.page.$$eval(".turn .rawbtn", (els) => els.every((el) => getComputedStyle(el).position === "absolute")), `${lang}：每一棒的「原文」鈕在右上角`);
     // 冷卻和繼續：不在階段成果時才有；這裡只檢查按鈕存在
     await sweep(D, `${lang}-dashboard`);
 

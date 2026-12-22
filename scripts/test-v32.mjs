@@ -46,6 +46,9 @@ ok(has(".select", ".sel>select"), "下拉選單接上元件");
 ok(has(".segmented", ".tabbar") && has(".segmented", ".seg") && has(".segmented-item", ".tabbar>.tab"), "儀表板分頁列、二選一切換用分段切換元件");
 ok(/\[aria-pressed=true\],\.on/.test(css) && !/\}\.on[{,:]/.test(css), "分段切換認得 SoCollab 的 .on，但不會變成單獨的 .on 選擇器");
 ok(!/(^|[{}])\.field[{,:\s]/.test(css) && !/(^|[{}])\.check[{,:\s]/.test(css), "和 SoCollab 撞名的 class（field、check…）改名，不會誤套");
+ok(has(".well", ".pod") && has(".well", ".acc") && has(".sheet-floating", ".modal-in") && has(".sheet-floating", ".morepanel"), "卡片裡的小格是凹進去的一格；彈出視窗和選單浮在畫面上");
+ok(has(".badge-success", ".badge.b-ok") && has(".badge-warning", ".badge.b-warn") && has(".badge-danger", ".badge.b-bad") && has(".badge-info", ".badge.b-cool") && has(".badge-pill", ".badge"), "每一棒的狀態標籤是膠囊形，顏色照狀態（完成綠、沒額度黃、失敗紅、冷卻藍）");
+ok(has(".slider", "input[type=range]"), "拉桿（音量、重播位置）用元件");
 ok(/@keyframes mui-/.test(css) && !/@keyframes (?!mui-)/.test(css), "元件的動畫都加上 mui- 前綴，不會蓋掉 SoCollab 自己的動畫");
 
 // ── 4. 色票接到 SoCollab ──
@@ -54,6 +57,9 @@ for (const [k, v] of [["--color-brand", "var(--accent)"], ["--color-brand-ink", 
   ok(UI_ADAPTER_CSS.includes(`${k}: ${v}`), `元件的 ${k} 接到 SoCollab 的 ${v}`);
 }
 ok(/--tone: var\(--danger-solid\); --tone-ink: var\(--on-solid\)/.test(UI_ADAPTER_CSS), "紅色實心按鈕用色票裡給實心用的紅（白字對比過 AA）");
+for (const [sel, rule] of [[".turn .rawbtn", "position: absolute"], [".morepanel", "position: absolute"], [".dock", "position: sticky"], [".prd.fold .seg", "display: none"]]) {
+  ok(UI_ADAPTER_CSS.includes(`${sel} { ${rule}; }`), `元件不會蓋掉 SoCollab 原本的位置：${sel} 照舊 ${rule}`);
+}
 ok(!/#[0-9a-f]{3,8}\b|rgba?\(/i.test(UI_ADAPTER_CSS), "接色票的那一段沒有寫死色碼");
 ok(UI_LAYER_OPEN.startsWith("@layer socollab, theme, base, defaults, components, utilities;"), "原本的樣式排在最弱的一層，元件的外觀說了算");
 
@@ -71,9 +77,24 @@ for (const f of ["docs/launcher.html", "docs/demo.html", "docs/index.html", "doc
   ok(t.includes("@layer socollab {") && t.includes("@master/ui"), `${f} 已經重新產生，用新的元件樣式`);
 }
 
+// ── 5b. 質感：米白紙、細線卡片、等寬小字、大數字、實心分頁、像素風景條 ──
+{
+  const { TOKENS } = await import("../lib/tokens.mjs");
+  const { hexRgb } = await import("../lib/tokens.mjs");
+  const [r, g, b] = hexRgb(TOKENS.light.bg);
+  ok(r > b && r - b >= 4, `淺色的底色是暖一點的米白（${TOKENS.light.bg}）`);
+  ok(/--shadow-lifted: 0 0 0 1px var\(--border\)/.test(UI_ADAPTER_CSS), "卡片是一條細線，陰影幾乎看不到");
+  ok(/--font-label: "CollabMono", "CollabHuninn"/.test(UI_ADAPTER_CSS) && /\.num b \{ font-family: var\(--font-label\); font-size: 28px/.test(UI_ADAPTER_CSS), "小字和數字用等寬字（中文照樣粉圓），數字放大");
+  ok(/\.tabbar \{ --color-surface-raised: var\(--accent\)/.test(UI_ADAPTER_CSS), "儀表板分頁列選到的那格是主色實心");
+  const sc = await import("../lib/scene.mjs");
+  ok(!/#[0-9a-f]{3,8}\b|rgba?\(\s*\d/i.test(sc.SCENE_JS.replace(/"rgb\(" \+/g, "")), "像素風景條的顏色都從色票拿，沒有寫死色碼");
+  ok(/prefers-reduced-motion/.test(sc.SCENE_JS) && /classList\.contains\("still"\)/.test(sc.SCENE_JS), "「動態：關」和系統的減少動態效果時，風景條不動");
+  for (const f of ["lib/launcher.mjs", "lib/dashboard.mjs"]) ok(read(f).includes("${SCENE_JS}") && read(f).includes("${SCENE_CSS}"), `${f} 有頁首的像素風景條`);
+}
+
 // ── 6. 沒有換的東西 ──
 const tokens = read("lib/tokens.mjs");
-ok(/HUE = \{ neutral: 265, accent: 274/.test(tokens), "色票（靛紫主色）沒變");
+ok(/accent: 274/.test(tokens) && /neutral: 265/.test(tokens), "主色（靛紫）和深色的中性色沒變");
 ok(!/\.btn \{ background: var\(--surface-2\) !important/.test(tokens), "舊的按鈕樣式（!important）拿掉了，不會蓋掉元件");
 for (const f of ["lib/pixel.mjs", "lib/icons.mjs", "lib/brand.mjs"]) ok(!read(f).includes("master-ui"), `${f}（像素角色、Lucide 圖示、logo）沒有動`);
 
