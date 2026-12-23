@@ -318,6 +318,7 @@ At most 3 rounds of "build → review" (change it with `--rounds`). To swap role
 - **Live website checks**: give a URL and after each build turn a real browser opens it, takes screenshots and notes errors. It only looks; it never changes anything.
 - **Close-out and new projects**: "✔ Close out" writes a handoff document and saves a formal PDF close-out report (made on your computer, never uploaded). After close-out, "+ New project" takes you back to the launcher with a fresh workspace (`workspace-2`, `workspace-3`…).
 - **Smooth to use**: tabs, panels, changing text, the round ring, expanding sections and the language switch all use smooth transitions, so numbers don't jump. Nothing moves when your system asks for reduced motion or you press "Motion: off".
+- **Frosted glass and springy controls**: cards look like frosted glass, letting a faint three-color glow (Claude orange, Codex blue, Gemini purple) show through, with a bright rim along the top; buttons, tabs and checkboxes shrink a little when pressed and spring back when released; the tab highlight and expanding sections settle softly. When your system asks for reduced transparency the cards turn solid again, and with reduced motion or "Motion: off" nothing shrinks or bounces.
 - **Dark, light or system**: a redesigned palette with the logo's indigo as the main color, buttons in only three styles (primary, secondary, ghost), one shared set of colors for tags and modules, and text contrast that passes WCAG AA. Switch at the top right; your choice is remembered.
 - **English and Traditional Chinese**: 🌐 switches with one click and remembers your choice (in `~/.claude-codex-collab/settings.json`). English mode is fully English.
 - **Secret protection and a safety net**: work stays inside the workspace, protected files ask you first, and changed files are scanned for strings that look like keys.
@@ -1077,6 +1078,7 @@ socollab\
 ├─ lib\fontserve.mjs       Serves the Huninn font to the launcher and dashboard
 ├─ lib\brand.mjs           SoCollab logo and tab icon
 ├─ lib\smooth.mjs          Smooth motion: sliding tab highlight, panels fading in, text cross-fades, round ring easing, expanding sections, language cross-fade
+├─ lib\glass.mjs           Frosted-glass cards, the faint three-color glow behind them, spring curves for buttons and tabs, tabular numbers
 ├─ lib\landing.mjs         GitHub Pages intro page (the dashboard demo is embedded at the top)
 ├─ lib\attach.mjs          Note attachments: saved in .collab\attachments\, names cleaned, size limited
 ├─ lib\annotate.mjs        Dashboard diff line comments, note attachments and unread markers

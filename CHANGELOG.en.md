@@ -4,6 +4,14 @@
 
 What changed in each SoCollab version, newest first. For installing and using it, see the [README](README.en.md).
 
+## v0.33.0
+
+- **Frosted-glass cards**: cards on the launcher, dashboard and intro page are now translucent frosted glass, with a bright rim along the top and a soft diagonal sheen in the top-left corner. A faint three-color glow (Claude orange, Codex blue, Gemini purple) sits behind the page and shows through the cards. Things that float over the content (the launcher's start bar, the dashboard's stop bar, the "⋯ More" menu, pop-up windows and notices) are frosted more, so the content blurs past underneath as you scroll.
+- **Springy presses**: buttons, tabs, segmented switches, the "how to develop" cards and checkboxes shrink a little when pressed and spring back when released; the "how to develop" cards lift slightly on hover. The sliding tab highlight, expanding sections (each turn, advanced settings) and panels appearing now settle softly with almost no bounce.
+- **Steady numbers**: rounds, seconds and stats that change use tabular numbers, so their width doesn't shift.
+- **Respects your settings**: when your system asks for reduced transparency, cards turn solid with no blur and the glow goes away; with reduced motion or "Motion: off" nothing shrinks or bounces; browsers without blur support keep the old look. Text contrast still passes WCAG AA even over the brightest part of the glow.
+- No flow changes: only the look and feel changed, and every button does what it did in v0.32.0. Colors, logo, pixel characters and icons are unchanged.
+
 ## v0.32.0
 
 - **New interface components**: buttons, text fields, dropdowns, segmented switches (the dashboard's tab bar and "Edit / Preview"), cards and badges on the launcher, the dashboard and the intro page now use one consistent set of component styles (Master UI, MIT license; source and license in the README's "License" section and `third_party/master-ui/`). Buttons are raised, lift on hover and sink when pressed; fields and dropdowns sit in a well with an accent-colored ring when focused; cards are sheets with a half-pixel edge and a short shadow; the tab bar's selected tab slides across.

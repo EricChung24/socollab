@@ -77,6 +77,50 @@ async function checkComponents(page, label, sel) {
   ok(r.sheetShadow && r.sheetShadow !== "none", `${label}：卡片是元件的紙張樣子（有輪廓和短陰影）`);
 }
 
+/** 玻璃和彈簧（v0.33）：卡片半透明會霧化、按鈕按下去會縮、固定在畫面上的東西沒有被霧化的卡片困住；減少動態效果時不縮 */
+async function checkGlass(page, label, sel) {
+  const r = await page.evaluate(async (sel) => {
+    const card = document.querySelector(sel.sheet), btn = document.querySelector(sel.press);
+    const cs = card && getComputedStyle(card);
+    const blur = cs ? (cs.backdropFilter || cs.webkitBackdropFilter || "") : "";
+    // 卡片自己的底色是透明的，鋪在上面的漸層顏色帶透明度（例如 oklab(... / 0.66)）
+    const bgImg = cs ? cs.backgroundImage : "", last = bgImg.slice(bgImg.lastIndexOf("linear-gradient("));
+    const am = /\/ (0?\.\d+|0)\)/.exec(last) || /rgba\([^)]*, (0?\.\d+)\)/.exec(last);
+    const alpha = cs && /rgba\(0, 0, 0, 0\)|transparent/.test(cs.backgroundColor) && am ? parseFloat(am[1]) : 1;
+    // 固定在畫面上的東西（視窗、提示、停止列）不能放在有霧化的卡片裡面，不然會被卡片框住
+    const trapped = [];
+    for (const el of document.querySelectorAll("body *")) {
+      if (getComputedStyle(el).position !== "fixed") continue;
+      for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) { const f = getComputedStyle(a).backdropFilter; if (f && f !== "none") { trapped.push((el.id || el.className || el.tagName) + " in " + (a.id || a.className)); break; } }
+    }
+    return { blur, alpha, trapped, tf: btn ? getComputedStyle(btn).transitionProperty : "", spring: getComputedStyle(document.documentElement).getPropertyValue("--spring").trim() };
+  }, sel);
+  ok(/blur\(/.test(r.blur), `${label}：卡片是霧面玻璃（${r.blur}）`);
+  ok(r.alpha < 1, `${label}：卡片半透明，透出底下的光`);
+  ok(r.trapped.length === 0, `${label}：固定在畫面上的東西沒有被霧化的卡片框住${r.trapped.length ? "：" + r.trapped.join("、") : ""}`);
+  ok(/scale/.test(r.tf) && /^linear\(/.test(r.spring), `${label}：按鈕按下去會縮、放開用彈簧曲線回來`);
+  // 按住按鈕：真的縮一點
+  await page.$eval(sel.press, (el) => el.scrollIntoView({ block: "center", behavior: "instant" })).catch(() => {});
+  await sleep(300);
+  const box = await page.$(sel.press).then((h) => h && h.boundingBox()).catch(() => null);
+  if (box) {
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    // 等它縮好（最多 1.5 秒）
+    let sc = "";
+    for (let i = 0; i < 15; i++) { await sleep(100); sc = await page.$eval(sel.press, (el) => getComputedStyle(el).scale).catch(() => ""); if (parseFloat(sc) < 1) break; }
+    const dbg = await page.evaluate(({ x, y, q }) => { const e = document.elementFromPoint(x, y), t = document.querySelector(q); return (e ? (e.id || e.className || e.tagName) : "-") + " active=" + (t && t.matches(":active")) + " body=" + document.body.className; }, { x: box.x + box.width / 2, y: box.y + box.height / 2, q: sel.press }).catch(() => "");
+    if (!(parseFloat(sc) < 1)) console.log("   debug:", dbg, JSON.stringify(box));
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height + 400);
+    await page.mouse.up();
+    ok(sc && sc !== "none" && parseFloat(sc) < 1, `${label}：按住按鈕時縮一點（scale ${sc}）`);
+  }
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const still = await page.$eval(sel.press, (el) => getComputedStyle(el).transitionProperty).catch(() => "");
+  ok(!/scale/.test(still), `${label}：系統設定減少動態效果時，按鈕不縮不彈`);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+}
+
 /** 把畫面上看得到、可以按的每一個按鈕都按一次，檢查有沒有反應 */
 async function sweep(p, label) {
   const { page, ev } = p;
@@ -160,6 +204,7 @@ try {
       await checkComponents(L.page, `${lang}：啟動頁（${scheme === "dark" ? "深色" : "淺色"}）`, { brand: "#start", field: ".sel > select", sheet: ".card.reveal" });
     }
     await L.page.emulateMedia({ colorScheme: "dark" });
+    await checkGlass(L.page, `${lang}：啟動頁`, { sheet: ".card.reveal", press: "#doctor" });
     // 元件不能蓋掉原本的位置和隱藏：開始列黏在底部、PRD 收起時不露出「編輯／排版預覽」
     ok(await L.page.$eval("#dock", (el) => getComputedStyle(el).position) === "sticky", `${lang}：底部的開始列還是黏在畫面底部`);
     ok(await L.page.$eval("#prd-box", (box) => !box.classList.contains("fold") || getComputedStyle(box.querySelector(".seg")).display === "none"), `${lang}：PRD 收起時不露出「編輯／排版預覽」`);
@@ -223,6 +268,7 @@ try {
       await sleep(200);
     } else ok(false, `${lang}：儀表板有 Skill 按鈕`);
     await checkComponents(D.page, `${lang}：儀表板`, { brand: "#ms-close", field: "#note-text", sheet: ".agent" });
+    await checkGlass(D.page, `${lang}：儀表板`, { sheet: ".agent", press: ".tabbar > .tab" });
     ok(await D.page.$eval(".morepanel", (el) => getComputedStyle(el).position) === "absolute", `${lang}：「⋯ 更多」選單浮在畫面上，不會把版面撐開`);
     ok(await D.page.$$eval(".turn .rawbtn", (els) => els.every((el) => getComputedStyle(el).position === "absolute")), `${lang}：每一棒的「原文」鈕在右上角`);
     // 冷卻和繼續：不在階段成果時才有；這裡只檢查按鈕存在
