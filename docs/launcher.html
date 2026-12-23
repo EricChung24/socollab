@@ -1081,7 +1081,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   .tabbar .tab-ind { position: absolute; left: 0; top: 4px; bottom: 4px; width: 0; border-radius: 10px; pointer-events: none; z-index: 0; opacity: 0;
     background: color-mix(in oklab, var(--fg) 9%, transparent); box-shadow: inset 0 1px 0 color-mix(in oklab, var(--fg) 8%, transparent), 0 4px 14px -8px color-mix(in oklab, var(--shadow-color) 80%, transparent); }
   .tabbar .tab-ind.on { opacity: 1; }
-  .tabbar .tab-ind.go { transition: transform .34s var(--ease-out, ease-out), width .34s var(--ease-out, ease-out), opacity .2s; }
+  .tabbar .tab-ind.go { transition: transform .55s var(--spring-soft, var(--ease-out, ease-out)), width .55s var(--spring-soft, var(--ease-out, ease-out)), opacity .2s; }
   .tabbar.has-ind .tab { z-index: 1; }
   .tabbar.has-ind .tab[aria-selected="true"] { background: transparent; box-shadow: none; }
   /* 展開的區塊：高度慢慢打開（瀏覽器支援才有，不支援就照舊一下打開） */
@@ -1089,7 +1089,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     @media (prefers-reduced-motion: no-preference) {
       :root { interpolate-size: allow-keywords; }
       body:not(.still) details.turn::details-content, body:not(.still) details.more:not(#more)::details-content {
-        block-size: 0; overflow-y: clip; transition: block-size .32s var(--ease-out, ease-out), content-visibility .32s allow-discrete; }
+        block-size: 0; overflow-y: clip; transition: block-size .42s var(--spring-soft, var(--ease-out, ease-out)), content-visibility .42s allow-discrete; }
       body:not(.still) details.turn[open]::details-content, body:not(.still) details.more:not(#more)[open]::details-content { block-size: auto; }
     }
   }
@@ -1277,6 +1277,85 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   .sfx .sfxvol { width: 78px; } @media (max-width: 560px) { .sfx .sfxvol { width: 60px; } }
   /* 每一棒卡片上的小按鈕（測試、重複）：過了是綠字，沒過是紅字 */
   .pbtn.s-ok { color: var(--success); } .pbtn.s-bad { color: var(--danger); }
+
+  /* ── 玻璃和彈簧（lib/glass.mjs）── */
+  :root, :root[data-x] {
+    --spring: linear(0, 0.071, 0.24, 0.449, 0.655, 0.833, 0.968, 1.059, 1.108, 1.126, 1.12, 1.101, 1.075, 1.048, 1.025, 1.007, 0.994, 0.987, 0.984, 0.984, 0.987, 0.99, 0.993, 0.996, 0.999, 1, 1.001, 1.002, 1.002, 1.002, 1.001, 1.001, 1);
+    --spring-soft: linear(0, 0.034, 0.117, 0.226, 0.344, 0.461, 0.57, 0.666, 0.749, 0.817, 0.873, 0.916, 0.949, 0.973, 0.99, 1.002, 1.009, 1.013, 1.015, 1.015, 1.014, 1.013, 1.011, 1.009, 1.008, 1.006, 1.005, 1.003, 1.002, 1.002, 1.001, 1.001, 1);
+    --glass-fill: 66%; --glass-fill-low: 58%; --glass-float: 66%;
+    --glass-blur: 18px; --glass-blur-float: 26px; --glass-sat: 1.5;
+    --glass-rim: color-mix(in oklab, white 75%, transparent);
+    --glass-glow: 18%;
+    --glass-sheen: color-mix(in oklab, white 55%, transparent);
+  }
+  :root[data-theme="dark"], :root[data-x][data-theme="dark"] { --glass-fill: 60%; --glass-fill-low: 52%; --glass-float: 62%; --glass-rim: color-mix(in oklab, white 14%, transparent); --glass-sheen: color-mix(in oklab, white 6%, transparent); --glass-glow: 24%; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]), :root[data-x]:not([data-theme="light"]) { --glass-fill: 60%; --glass-fill-low: 52%; --glass-float: 62%; --glass-rim: color-mix(in oklab, white 14%, transparent); --glass-sheen: color-mix(in oklab, white 6%, transparent); --glass-glow: 24%; } }
+  /* 不支援 linear() 的瀏覽器：用一般的緩出 */
+  @supports not (transition-timing-function: linear(0, 1)) { :root, :root[data-x] { --spring: cubic-bezier(.34, 1.4, .64, 1); --spring-soft: cubic-bezier(.16, 1, .3, 1); } }
+
+  /* 1. 底色：三團很淡的光，固定在畫面上（由 lib/scene.mjs 疊在像素風景後面） */
+  :root, :root[data-x] {
+    --glass-glow-1: radial-gradient(52vmax 40vmax at 8% 58%, color-mix(in oklab, var(--claude) var(--glass-glow), transparent), transparent 70%);
+    --glass-glow-2: radial-gradient(50vmax 40vmax at 94% 34%, color-mix(in oklab, var(--codex) var(--glass-glow), transparent), transparent 70%);
+    --glass-glow-3: radial-gradient(60vmax 34vmax at 50% 100%, color-mix(in oklab, var(--gemini) var(--glass-glow), transparent), transparent 70%);
+  }
+
+  /* 2. 卡片：半透明 + 霧化 + 上緣亮邊 */
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    :is(.panel, .card, .hud-cell, .agent, .pmwrap > section, .nowbar, .line, details.turn) {
+      --glass-base: var(--surface);
+      --color-surface-raised: color-mix(in oklab, var(--glass-base) var(--glass-fill), transparent);
+      --color-surface-raised-low: color-mix(in oklab, var(--glass-base) var(--glass-fill-low), transparent);
+      /* 底色只鋪一層（元件原本是漸層疊在同色上，透明的話會變兩倍濃），左上角多一道斜斜的反光 */
+      background: linear-gradient(155deg, var(--glass-sheen), transparent 34%), linear-gradient(180deg, var(--color-surface-raised), var(--color-surface-raised-low));
+      -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+      backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+      box-shadow: inset 0 1px 0 var(--glass-rim), var(--shadow-lifted), 0 10px 30px -18px color-mix(in oklab, var(--shadow-color) 30%, transparent);
+    }
+    /* 每一棒的卡片很多：只透、不霧化（省效能） */
+    details.turn { -webkit-backdrop-filter: none; backdrop-filter: none; --glass-fill: 86%; --glass-fill-low: 80%; }
+    /* 有顏色的卡片：玻璃帶那個顏色 */
+    .agent.active { --glass-base: color-mix(in oklab, var(--tint, var(--accent)) 9%, var(--surface)); --color-surface-raised: color-mix(in oklab, var(--glass-base) var(--glass-fill), transparent); --color-surface-raised-low: color-mix(in oklab, var(--glass-base) var(--glass-fill-low), transparent); box-shadow: inset 0 1px 0 var(--glass-rim), var(--shadow-lifted), 0 0 0 1px color-mix(in oklab, var(--tint, var(--accent)) 55%, transparent), 0 14px 34px -20px color-mix(in oklab, var(--tint, var(--accent)) 60%, transparent); }
+    .panel.warn { --glass-base: color-mix(in oklab, var(--warning) 9%, var(--surface)); --color-surface-raised: color-mix(in oklab, var(--glass-base) var(--glass-fill), transparent); --color-surface-raised-low: color-mix(in oklab, var(--glass-base) var(--glass-fill-low), transparent); }
+    .panel.cool { --glass-base: color-mix(in oklab, var(--accent) 7%, var(--surface)); --color-surface-raised: color-mix(in oklab, var(--glass-base) var(--glass-fill), transparent); --color-surface-raised-low: color-mix(in oklab, var(--glass-base) var(--glass-fill-low), transparent); }
+    .line.on { --glass-base: color-mix(in oklab, var(--accent) 10%, var(--surface)); --color-surface-raised: color-mix(in oklab, var(--glass-base) var(--glass-fill), transparent); --color-surface-raised-low: color-mix(in oklab, var(--glass-base) var(--glass-fill-low), transparent); box-shadow: inset 0 1px 0 var(--glass-rim), var(--shadow-lifted), 0 0 0 1.5px var(--accent); }
+    /* 浮起來的：霧化多一點 */
+    :is(.morepanel, .dock, .modal-in, .stopbar, .toast) {
+      --color-surface-floating: color-mix(in oklab, var(--surface) var(--glass-float), transparent);
+      -webkit-backdrop-filter: blur(var(--glass-blur-float)) saturate(var(--glass-sat));
+      backdrop-filter: blur(var(--glass-blur-float)) saturate(var(--glass-sat));
+    }
+    :is(.morepanel, .dock, .modal-in) { box-shadow: inset 0 1px 0 var(--glass-rim), var(--shadow-floating); }
+    .stopbar { background: color-mix(in oklab, var(--bg) var(--glass-float), transparent); box-shadow: inset 0 1px 0 var(--glass-rim); }
+    .toast { background: color-mix(in oklab, var(--surface) 82%, transparent); box-shadow: inset 0 1px 0 var(--glass-rim), 0 10px 30px -14px color-mix(in oklab, var(--shadow-color) 40%, transparent); }
+  }
+
+  /* 3. 彈簧：按下去縮一點，放開彈回來 */
+  @media (prefers-reduced-motion: no-preference) {
+    body:not(.still) :is(.btn, .tbtn, .pause, button.stop, .theme-btn, .rawbtn, button.copy, .pbtn, .tabbar > .tab, .seg > *, .tabs > *, .chip, .line, .tpl) {
+      transition-property: box-shadow, translate, scale, color;
+      transition-duration: .5s, .5s, .5s, .16s;
+      transition-timing-function: var(--spring), var(--spring), var(--spring), ease;
+    }
+    body:not(.still) :is(.btn, .tbtn, .pause, button.stop, .theme-btn, .rawbtn, button.copy, .pbtn, .tabbar > .tab, .seg > *, .tabs > *, .chip, .line, .tpl):active:not(:disabled, [aria-disabled="true"], [aria-busy="true"]) { scale: .965; transition-duration: 70ms; }
+    body:not(.still) :is(.line, .tpl):active { scale: .985; }
+    /* 開發方式的卡片：滑過去浮起來一點 */
+    @media (hover: hover) { body:not(.still) .line:hover:not(:active) { translate: 0 -2px; } }
+    /* 勾選框：勾下去的那一下彈一點 */
+    body:not(.still) input:is([type="checkbox"], [type="radio"]) { transition: scale .45s var(--spring); }
+    body:not(.still) input:is([type="checkbox"], [type="radio"]):active { scale: .86; transition-duration: 70ms; }
+    /* 輸入框拿到焦點：光圈用軟的曲線出現 */
+    body:not(.still) :is(input, textarea, select) { transition-timing-function: var(--spring-soft); }
+  }
+
+  /* 4. 數字：等寬數字，跳動時不會左右晃 */
+  :is(.num b, .gauge, .tid, .wt-th, .hud-cell b, time, .clock, .elapsed) { font-variant-numeric: tabular-nums; }
+
+  /* 減少透明度：卡片變回不透明、不霧化；底下的光也拿掉 */
+  @media (prefers-reduced-transparency: reduce) {
+    :root, :root[data-x] { --glass-fill: 100%; --glass-fill-low: 100%; --glass-float: 100%; --glass-glow-1: none; --glass-glow-2: none; --glass-glow-3: none; }
+    :is(.panel, .card, .hud-cell, .agent, .pmwrap > section, .nowbar, .line, details.turn), :is(.morepanel, .dock, .modal-in, .stopbar, .toast) { --glass-fill: 100% !important; --glass-fill-low: 100% !important; --glass-float: 100% !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  }
 </style>
 </head>
 <body class="intro">
@@ -3303,6 +3382,8 @@ setInterval(refresh, 2500);
   function calm() { return (mq && mq.matches) || document.body.classList.contains("still") || !document.body.animate; }
   var born = Date.now();
   var EASE = "cubic-bezier(.16, 1, .3, 1)";
+  // 支援彈簧曲線的瀏覽器：面板出現時用軟軟停下的曲線（lib/glass.mjs 的 --spring-soft）
+  try { var soft = getComputedStyle(document.documentElement).getPropertyValue("--spring-soft").trim(); if (soft && window.CSS && CSS.supports("transition-timing-function", soft)) EASE = soft; } catch (e) {}
   function enter(el) {
     if (calm() || Date.now() - born < 700) return;
     el.animate([{ opacity: 0, transform: "translateY(10px) scale(.99)" }, { opacity: 1, transform: "none" }], { duration: 360, easing: EASE });
@@ -3784,10 +3865,12 @@ setInterval(refresh, 2500);
     bctx.drawImage(cv, 0, 0, big.width, big.height);
     var url = big.toDataURL("image/png");
     var st = document.body.style;
-    st.setProperty("background-image", "linear-gradient(180deg, transparent 45%, var(--bg) " + Math.round(h * PX) + "px), url(" + url + ")", "important");
+    // 最上面再疊三團很淡的光（lib/glass.mjs），固定在畫面上，讓玻璃卡片有東西可以透；疊在風景上面才不會在風景底下切出一條線
+    st.setProperty("background-image", "var(--glass-glow-1, none), var(--glass-glow-2, none), var(--glass-glow-3, none), linear-gradient(180deg, transparent 45%, var(--bg) " + Math.round(h * PX) + "px), url(" + url + ")", "important");
     st.setProperty("background-repeat", "no-repeat", "important");
     st.setProperty("background-position", "0 0", "important");
-    st.setProperty("background-size", "100% " + Math.round(h * PX) + "px, " + (w * PX) + "px " + (h * PX) + "px", "important");
+    st.setProperty("background-attachment", "fixed, fixed, fixed, scroll, scroll", "important");
+    st.setProperty("background-size", "100% 100%, 100% 100%, 100% 100%, 100% " + Math.round(h * PX) + "px, " + (w * PX) + "px " + (h * PX) + "px", "important");
   }
   function mixRgb(a1, b1, t1, a2, b2, t2, t) {
     var p = rgb(a1), q = rgb(b1), u = rgb(a2), v = rgb(b2);
