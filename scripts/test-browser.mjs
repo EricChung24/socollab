@@ -93,10 +93,17 @@ async function checkGlass(page, label, sel) {
       if (getComputedStyle(el).position !== "fixed") continue;
       for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) { const f = getComputedStyle(a).backdropFilter; if (f && f !== "none") { trapped.push((el.id || el.className || el.tagName) + " in " + (a.id || a.className)); break; } }
     }
-    return { blur, alpha, trapped, tf: btn ? getComputedStyle(btn).transitionProperty : "", spring: getComputedStyle(document.documentElement).getPropertyValue("--spring").trim() };
+    const solid = !!(window.matchMedia && matchMedia("(prefers-reduced-transparency: reduce)").matches);
+    const sup = !!(window.CSS && (CSS.supports("backdrop-filter", "blur(1px)") || CSS.supports("-webkit-backdrop-filter", "blur(1px)")));
+    return { blur, alpha, trapped, solid, sup, tf: btn ? getComputedStyle(btn).transitionProperty : "", spring: getComputedStyle(document.documentElement).getPropertyValue("--spring").trim() };
   }, sel);
-  ok(/blur\(/.test(r.blur), `${label}：卡片是霧面玻璃（${r.blur}）`);
-  ok(r.alpha < 1, `${label}：卡片半透明，透出底下的光`);
+  if (r.solid) {
+    // 這台電腦的系統設定要求「減少透明度」（有些 macOS 機器預設開著）：卡片要是不透明、不霧化
+    ok(!/blur\(/.test(r.blur) && r.alpha === 1, `${label}：系統要求減少透明度，卡片不透明、不霧化（${r.blur}）`);
+  } else {
+    ok(/blur\(/.test(r.blur) || !r.sup, `${label}：卡片是霧面玻璃（${r.blur}${r.sup ? "" : "，這個瀏覽器不支援霧化，照原本的樣子"}）`);
+    ok(r.alpha < 1 || !r.sup, `${label}：卡片半透明，透出底下的光`);
+  }
   ok(r.trapped.length === 0, `${label}：固定在畫面上的東西沒有被霧化的卡片框住${r.trapped.length ? "：" + r.trapped.join("、") : ""}`);
   ok(/scale/.test(r.tf) && /^linear\(/.test(r.spring), `${label}：按鈕按下去會縮、放開用彈簧曲線回來`);
   // 按住按鈕：真的縮一點
