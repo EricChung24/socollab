@@ -463,6 +463,8 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   .flash { animation: flashRing 1.2s ease-out 1; }
   @keyframes flashRing { 0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--codex) 70%, transparent); } 100% { box-shadow: 0 0 0 14px transparent; } }
   @media (max-width: 760px) { .dock { bottom: 6px; grid-template-columns: 1fr; } .dock .btns { width: 100%; } .dock .btn.go { flex: 1; } }
+  /* 窄螢幕：「開始」自己一整排、最大顆，其他兩顆在下面平分（v0.34：原本三顆擠一排，「開始」被擠到最小） */
+  @media (max-width: 520px) { .dock .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .dock .btn.go { grid-column: 1 / -1; } .dock .btn { width: 100%; justify-content: center; } }
   body.still .flash { animation: none; }
   details.more { margin-top: 12px; border: 1px solid var(--line2); border-radius: 12px; padding: 8px 12px; background: color-mix(in oklab, var(--bg) 35%, transparent); }
   details.more summary { cursor: pointer; color: var(--muted); }
@@ -564,7 +566,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   .acc .st.ok .led { background: var(--ok); box-shadow: 0 0 10px var(--ok); }
   .acc .st.no .led { background: var(--review); box-shadow: 0 0 10px var(--review); }
   .acc .st.wait .led { background: var(--codex-hi); animation: blinkLed 1s steps(2) infinite; }
-  .acc .st .t { word-break: break-all; }
+  .acc .st .t { overflow-wrap: anywhere; }
   .acc .st.miss .led { background: var(--bad); box-shadow: 0 0 10px var(--bad); }
   .acc .fix { font-size: 13px; line-height: 1.6; color: var(--muted); border-left: 2px solid var(--review); padding: 4px 0 4px 10px; }
   .acc .fix b { color: var(--text); font-weight: 600; }
@@ -872,7 +874,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   .st-stopped { --st: var(--stop); } .st-failed { --st: var(--bad); } .st-not_approved, .st-needs_approval, .st-needs_switch, .st-quota { --st: var(--review); }
   .st-done { --st: var(--muted); } .st-paused, .st-clarifying { --st: var(--plan); }
   .pill { display: inline-flex; align-items: center; gap: 7px; padding: 4px 12px 4px 10px; font-size: var(--fs-sm, 13px);
-    color: color-mix(in srgb, var(--st, var(--muted)) 55%, var(--on-accent)); background: color-mix(in srgb, var(--st, var(--muted)) 14%, transparent);
+    color: color-mix(in srgb, var(--st, var(--muted)) 62%, var(--text, var(--fg))); background: color-mix(in srgb, var(--st, var(--muted)) 14%, var(--surface, var(--bg)));
     border: 1px solid color-mix(in srgb, var(--st, var(--muted)) 40%, transparent); box-shadow: none; transition: color var(--dur-2) var(--ease), background-color var(--dur-2) var(--ease), border-color var(--dur-2) var(--ease); }
   .pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--st, var(--muted)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--st, var(--muted)) 22%, transparent); flex: none; }
   body:not(.still) .pill.st-running::before { animation: pill-pulse 1.8s var(--ease) infinite; }
@@ -1034,7 +1036,9 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   .morepanel hr { width: 100%; border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
   body:not(.still) .more[open] .morepanel { animation: more-in .16s var(--ease-out) both; }
   @keyframes more-in { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
-  @media (max-width: 680px) { .morepanel { left: 0; right: auto; } }
+  /* 手機上「更多」在畫面右邊，選單往左長、不超出螢幕（v0.34：原本往右長，一半在畫面外） */
+  .morepanel { min-width: 240px; max-width: calc(100vw - 24px); }
+  .morepanel :is(.tbtn, .tbtn *) { white-space: nowrap; }
 
   /* 狀態標籤和連線文字；結案印章放在狀態標籤左邊，標題列不會被撐高 */
   .conn { color: var(--faint); }
@@ -1275,6 +1279,10 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   .dock { position: sticky; }
   .prd.fold .seg { display: none; }
   .sfx .sfxvol { width: 78px; } @media (max-width: 560px) { .sfx .sfxvol { width: 60px; } }
+  /* 手機上方按鈕排兩排：按鈕收窄一點，全部看得到（v0.34） */
+  @media (max-width: 680px) { header .tools .tbtn { padding-inline: 7px; gap: 4px; } }
+  /* 「更多」選單裡的音效那一排：字不折行，音量條補剩下的空間（v0.34） */
+  .morepanel .sfx .tbtn { white-space: nowrap; flex: 0 0 auto; width: auto; } .morepanel .sfx .sfxvol { flex: 1 1 auto; width: auto; min-width: 48px; }
   /* 每一棒卡片上的小按鈕（測試、重複）：過了是綠字，沒過是紅字 */
   .pbtn.s-ok { color: var(--success); } .pbtn.s-bad { color: var(--danger); }
 

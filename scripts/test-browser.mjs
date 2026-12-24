@@ -128,6 +128,49 @@ async function checkGlass(page, label, sel) {
   await page.emulateMedia({ reducedMotion: "no-preference" });
 }
 
+/** 手機寬度（v0.34）：上方按鈕全部看得到、「更多」選單不超出螢幕、PM 沒對話時有說明 */
+async function checkNarrow(url, label) {
+  const ctx = await browser.newContext({ viewport: { width: 375, height: 812 } });
+  const page = await ctx.newPage();
+  await page.goto(url, { waitUntil: "domcontentloaded" });
+  await sleep(1500);
+  const r = await page.evaluate(() => {
+    const vw = innerWidth;
+    const btns = [...document.querySelectorAll("header .tools .tbtn, header .tools .more > summary")].filter((e) => e.offsetWidth && !e.closest(".morepanel"));
+    const out = btns.filter((e) => { const b = e.getBoundingClientRect(); return b.left < -1 || b.right > vw + 1; }).map((e) => e.id || e.innerText.trim());
+    const rows = new Set(btns.map((e) => Math.round(e.getBoundingClientRect().top / 8))).size;
+    return { n: btns.length, out, rows, hscroll: document.documentElement.scrollWidth - vw };
+  });
+  ok(r.n > 3 && r.out.length === 0, `${label}：手機寬度上方 ${r.n} 個按鈕全部在畫面內${r.out.length ? "（超出：" + r.out.join("、") + "）" : ""}`);
+  ok(r.rows <= 3, `${label}：手機寬度上方按鈕最多排三排（${r.rows} 排）`);
+  ok(r.hscroll <= 1, `${label}：手機寬度整頁不會左右滑（多出 ${r.hscroll}px）`);
+  await page.click("#more > summary").catch(() => {});
+  await sleep(500);
+  const m = await page.$eval(".morepanel", (el) => { const b = el.getBoundingClientRect(); const s = el.querySelector("#sfx-btn"); return { l: b.left, r: b.right, vw: innerWidth, sfxH: s ? s.getBoundingClientRect().height : 0, themeH: el.querySelector("#theme-toggle").getBoundingClientRect().height }; }).catch(() => null);
+  ok(m && m.l >= 0 && m.r <= m.vw + 1, `${label}：手機寬度「更多」選單整個在畫面內${m ? `（${Math.round(m.l)}～${Math.round(m.r)}）` : ""}`);
+  ok(m && m.sfxH <= m.themeH * 1.5, `${label}：「更多」選單裡「音效」不折成好幾行`);
+  await page.keyboard.press("Escape").catch(() => {});
+  await page.click("#more > summary").catch(() => {});
+  // PM 對話框：沒有對話時一直有說明（隔一下再看一次，不會被重畫拿掉）
+  const empty = async () => page.$eval("#pm-log", (l) => ({ real: l.querySelectorAll("li:not(.empty)").length, empty: !!l.querySelector("li.empty"), vis: !l.closest("[hidden]") })).catch(() => null);
+  const e1 = await empty(); await sleep(1600); const e2 = await empty();
+  if (e1 && e2 && e1.vis && !e1.real && !e2.real) ok(e1.empty && e2.empty, `${label}：PM 對話框還沒有對話時，一直顯示說明`);
+  await ctx.close();
+}
+
+/** 啟動頁在手機寬度：「開始」是最大顆、自己一整排 */
+async function checkLauncherNarrow(url, label) {
+  const ctx = await browser.newContext({ viewport: { width: 375, height: 812 } });
+  const page = await ctx.newPage();
+  await page.goto(url, { waitUntil: "domcontentloaded" });
+  await page.waitForSelector("#start", { timeout: 15000 });
+  await sleep(800);
+  const r = await page.evaluate(() => { const w = (q) => document.querySelector(q).getBoundingClientRect(); const s = w("#start"), d = w("#doctor"), k = w("#dock"); return { s: s.width, d: d.width, k: k.width, sTop: s.top, dTop: d.top, hscroll: document.documentElement.scrollWidth - innerWidth }; });
+  ok(r.s > r.d && r.s >= r.k * 0.7 && r.dTop > r.sTop, `${label}：手機寬度「開始」自己一整排、比其他按鈕大（${Math.round(r.s)}px）`);
+  ok(r.hscroll <= 1, `${label}：手機寬度啟動頁不會左右滑（多出 ${r.hscroll}px）`);
+  await ctx.close();
+}
+
 /** 把畫面上看得到、可以按的每一個按鈕都按一次，檢查有沒有反應 */
 async function sweep(p, label) {
   const { page, ev } = p;
@@ -216,6 +259,7 @@ try {
     ok(await L.page.$eval("#dock", (el) => getComputedStyle(el).position) === "sticky", `${lang}：底部的開始列還是黏在畫面底部`);
     ok(await L.page.$eval("#prd-box", (box) => !box.classList.contains("fold") || getComputedStyle(box.querySelector(".seg")).display === "none"), `${lang}：PRD 收起時不露出「編輯／排版預覽」`);
     await sweep(L, `${lang}-launcher`);
+    await checkLauncherNarrow(url, `${lang}：啟動頁`);
 
     // 按「開始」：用假 AI 跑（測試時把請求加上 mock）
     await L.page.goto(url, { waitUntil: "domcontentloaded" });
@@ -279,6 +323,7 @@ try {
     ok(await D.page.$eval(".morepanel", (el) => getComputedStyle(el).position) === "absolute", `${lang}：「⋯ 更多」選單浮在畫面上，不會把版面撐開`);
     ok(await D.page.$$eval(".turn .rawbtn", (els) => els.every((el) => getComputedStyle(el).position === "absolute")), `${lang}：每一棒的「原文」鈕在右上角`);
     // 冷卻和繼續：不在階段成果時才有；這裡只檢查按鈕存在
+    await checkNarrow(dashUrl, `${lang}：儀表板`);
     await sweep(D, `${lang}-dashboard`);
 
     // ── 結案：按下去馬上有進度，做好自動下載 PDF ──

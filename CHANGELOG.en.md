@@ -4,6 +4,17 @@
 
 What changed in each SoCollab version, newest first. For installing and using it, see the [README](README.en.md).
 
+## v0.34.0
+
+- **Every button visible on a phone**: the buttons at the top of the dashboard (File map, Branches, Versions, Docs, Download report, Chinese, More) now wrap into two or three rows on a phone, instead of hiding in one row where you had to swipe to find "Download report".
+- **"⋯ More" menu stays on screen**: on a phone it used to open to the right with half of it off screen; it now opens to the left and stays fully visible, and "Sound: on" inside it no longer gets squeezed into a tall column.
+- **"Start" is the biggest button on narrow screens**: on a phone the launcher's "Start" gets a row of its own, with "Check-up" and "Save as template" sharing the row below. Before, all three were squeezed into one row and "Start" ended up the smallest.
+- **PM chat no longer looks blank**: with no messages yet it now always shows "No messages yet. Type to the PM about anything you want to know or change." Before, that line was added and removed on every screen update, so the box often looked empty.
+- **Status labels you can read**: the "Running" and "Direct" labels at the top right now have a solid background and dark text, so they stay readable over the pixel landscape (before, light text let the sky show through and was hard to read).
+- **Long names aren't cut in half**: a long command name in the launcher's account status only breaks when it doesn't fit on the line, so "command" no longer turns into "c ommand".
+- Checked with a very long goal, a very long folder path and empty screens, at phone (375), tablet (768) and desktop (1280) widths, in Chinese and English. The new checks run in the click-every-button test every time, so these problems get caught if they come back.
+- No change to how anything works: every button does what it did in v0.33.0, and nothing new is installed.
+
 ## v0.33.0
 
 - **Frosted-glass cards**: cards on the launcher, dashboard and intro page are now translucent frosted glass, with a bright rim along the top and a soft diagonal sheen in the top-left corner. A faint three-color glow (Claude orange, Codex blue, Gemini purple) sits behind the page and shows through the cards. Things that float over the content (the launcher's start bar, the dashboard's stop bar, the "⋯ More" menu, pop-up windows and notices) are frosted more, so the content blurs past underneath as you scroll.

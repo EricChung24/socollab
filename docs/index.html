@@ -464,6 +464,10 @@ footer nav a { text-decoration: none; } footer nav a:hover { color: var(--ink); 
   .dock { position: sticky; }
   .prd.fold .seg { display: none; }
   .sfx .sfxvol { width: 78px; } @media (max-width: 560px) { .sfx .sfxvol { width: 60px; } }
+  /* 手機上方按鈕排兩排：按鈕收窄一點，全部看得到（v0.34） */
+  @media (max-width: 680px) { header .tools .tbtn { padding-inline: 7px; gap: 4px; } }
+  /* 「更多」選單裡的音效那一排：字不折行，音量條補剩下的空間（v0.34） */
+  .morepanel .sfx .tbtn { white-space: nowrap; flex: 0 0 auto; width: auto; } .morepanel .sfx .sfxvol { flex: 1 1 auto; width: auto; min-width: 48px; }
   /* 每一棒卡片上的小按鈕（測試、重複）：過了是綠字，沒過是紅字 */
   .pbtn.s-ok { color: var(--success); } .pbtn.s-bad { color: var(--danger); }
 
@@ -567,7 +571,7 @@ footer nav a { text-decoration: none; } footer nav a:hover { color: var(--ink); 
 <main id="main">
   <section class="hero" id="top">
     <div class="wrap">
-      <a class="pill rise" href="https://github.com/EricChung24/socollab/blob/main/CHANGELOG.md"><b>v0.33.0</b><i></i>更新紀錄<span class="ico ico-chevron-right" aria-hidden="true"></span></a>
+      <a class="pill rise" href="https://github.com/EricChung24/socollab/blob/main/CHANGELOG.md"><b>v0.34.0</b><i></i>更新紀錄<span class="ico ico-chevron-right" aria-hidden="true"></span></a>
       <h1 class="rise d1"><span>交給 AI 輪流做，</span><span class="b">做到驗收通過為止</span></h1>
       <p class="sub rise d2">一位規劃和審查，一位動手寫。Claude Code、Codex、Gemini CLI 都能上場，你在瀏覽器裡看他們交棒。</p>
       <div class="actions rise d3">
