@@ -39,9 +39,9 @@ import { MAX_WORKERS, SUBTASK_ASK, copyWorkspace, copyWorkspaceAsync, mergeBack,
 import { gitAvailable, initVersions, listVersions, resolveVersion, restoreVersion, saveVersion } from "./lib/versions.mjs";
 import { gitApi, gitSnapshot } from "./lib/gitgraph.mjs";
 import { installSkill, installedSkills, listSkills, parseSuggest, removeSkill, searchSkills, skillAsk, skillBodies, skillSources, skillsInText } from "./lib/skills.mjs";
-import { packInfo, packSources, parsePacks, PACK_ROOT } from "./lib/skill-packs.mjs";
+import { packById, packInfo, packProblems, packSources, parsePacks, PACK_ROOT } from "./lib/skill-packs.mjs";
 import { ensureModules, idsIn, letterOf, modulesFileText, modulesRule, nextLetter, parseModules, parseModulesFile, subLabels } from "./lib/modules.mjs";
-import { crossModule, detectTestCmd, findDupes, guardReport, leanReviewAsk, leanRules, parseAllTests, runTest, testPlan, touchedModules } from "./lib/quality.mjs";
+import { crossModule, detectTestCmd, findDupes, guardReport, leanReviewAsk, leanRules, parseAllTests, readScripts, runTest, testGate, testPlan, touchedModules } from "./lib/quality.mjs";
 import { CLAUDE_DENY, DANGER_RULES, SECURITY_FILE_EN, SECURITY_FILE_ZH, auditCommands, escapingLinks, newDeps, parseExtraDanger, readDeps, removeLinks, scrubPrompt, secureRules, securityReviewAsk } from "./lib/security.mjs";
 import { SWARM_MAX, SWARM_PER_AI, foreignOwner, queenAsk, swarmFilter, swarmSize, workerAsk as swarmWorkerAsk } from "./lib/swarm.mjs";
 import { BUILTIN_SECRET_FILES, SECRET_FILE_EXCEPTIONS, SECRET_RULES_EN, SECRET_RULES_ZH, redact, scanChangedFiles, secretRules } from "./lib/secrets.mjs";
@@ -122,7 +122,8 @@ const HELP = `
   --no-dashboard             不開儀表板
   --no-versions              不存版本點（預設每一棒做完都在 .collab/history.git 存一版，可以比較、退回）
   --no-open                  不自動打開瀏覽器
-  --lan                      讓同一個 Wi-Fi 的手機也能看儀表板（有風險，請看 README）
+  --lan                      讓同一個 Wi-Fi 的手機也能看儀表板（手機網址只能看；有風險，請看 README）
+  --lan-control              配合 --lan：手機網址也能按停止、插話、批准（明碼傳輸，只在信任的網路用）
   --help, -h                 顯示說明
 
 緊急停止：儀表板上的紅色按鈕、在終端機按 Ctrl+C，
@@ -233,7 +234,8 @@ Options:
   --no-dashboard             Don't open the dashboard
   --no-versions              Don't save version points (by default every turn saves one in .collab/history.git to compare or roll back)
   --no-open                  Don't open the browser automatically
-  --lan                      Let phones on the same Wi-Fi see the dashboard (risky; see the README)
+  --lan                      Let phones on the same Wi-Fi see the dashboard (the phone link can only view; risky, see the README)
+  --lan-control              With --lan: the phone link can also stop, add notes and approve (sent unencrypted; trusted networks only)
   --help, -h                 Show this help
 
 Emergency stop: the red button on the dashboard, Ctrl+C in the terminal,
@@ -333,6 +335,7 @@ try {
       "api-key": { type: "string" },
       "budget-tokens": { type: "string" },
       lan: { type: "boolean", default: false },
+      "lan-control": { type: "boolean", default: false },
       mock: { type: "boolean", default: false },
       help: { type: "boolean", short: "h", default: false },
     },
@@ -557,6 +560,10 @@ const opts = {
   secure: Boolean(v.secure),
   claudeDeny: v.secure ? CLAUDE_DENY : undefined,
 };
+// 限制權限時，任務開始那一刻的 package.json scripts：之後被改過的測試 script 不替 AI 跑（v0.35 資安）
+const testBaseline = opts.perm === "full" ? null : readScripts(workspace);
+/** 測試指令能不能跑：可以回 ""，不行回原因（目前的語言） */
+const testHeld = (cmd) => { const why = testGate(cmd, { perm: opts.perm, ws: workspace, baseline: testBaseline }); return why ? (uiLang === "en" ? why.en : why.zh) : ""; };
 // ── 登入方式：預設用你登入的方案帳號；API key 模式要你自己打開（按用量計費） ──
 // 金鑰從系統保險箱拿出來，只放進 AI 子程序的環境變數；日誌、畫面、報告看到的都會換成「…末四碼」
 const authModes = readAuth();
@@ -669,7 +676,7 @@ if (v["check-url"]) {
     process.exit(2);
   }
   if (!v.mock) {
-    playwright = await loadPlaywright({ workspace: path.resolve(v.workspace), toolDir: TOOL_DIR });
+    playwright = await loadPlaywright({ workspace: path.resolve(v.workspace), toolDir: TOOL_DIR, trustWorkspace: opts.perm === "full" && !opts.secure });
     if (!playwright) {
       console.log(c("\x1b[33m", "⚠ 還沒裝瀏覽器檢查工具（Playwright），這次先不檢查網站。要裝的話：node collab.mjs browser install"));
       siteTarget = null;
@@ -746,6 +753,11 @@ const versionsOn = v["no-versions"] ? false : initVersions(workspace).ok;
 // 預設關閉：沒加 --skills（啟動頁沒打開）時，規劃、分工、儀表板都不出現 skill，流程和以前一樣
 // 內建 skill 包（Grill Me、Superpowers、ECC）也是預設關閉；加 --skill-packs 會一起打開 skill 功能
 const skillPacks = parsePacks(v["skill-packs"]);
+// 內建 skill 包的檔案跟雜湊清單對不上（被改過）：那一套這次不用，說清楚（v0.35 資安）
+for (const id of skillPacks) {
+  const bad = packProblems(id);
+  if (bad.length) console.log(c("\x1b[33m", L(`⚠ 內建 skill 包「${packById(id).name}」的檔案跟原本的不一樣（${bad.slice(0, 3).join("、")}${bad.length > 3 ? "…" : ""}），這次先不用。重新下載 SoCollab 就會恢復。`, `⚠ The built-in skill pack "${packById(id).name}" has files that don't match the originals (${bad.slice(0, 3).join(", ")}${bad.length > 3 ? "…" : ""}), so it isn't used this time. Download SoCollab again to restore it.`)));
+}
 const skillsOn = Boolean(v.skills) || skillPacks.length > 0;
 // 品質守門（改 B 不壞 A）也是預設關閉：加 --guard（啟動頁打開）才會跑測試、標跨模組、找重複、要求精簡
 const guardOn = Boolean(v.guard);
@@ -1391,8 +1403,8 @@ let dash = null;
 if (!v["no-dashboard"]) {
   const port = Number.parseInt(v.port, 10) || 7788;
   const handlers = { getState: publicState, onStop: requestStop, onPause: setPause, onNote: (text, to) => addNote(text, to), onAttach: attachFile, getTree: () => scanTree(workspace), onModule: moduleInput, onRestore: restoreInput, getGit: (q) => gitApi(workspace, q), onSkill: skillInput, getDiff, getPrompt, getReport: reportHtml, getReportPdf: reportPdf, onApproval: decideApproval, onSwitch: decideSwitch, onSwitchBack: requestSwitchBack, getShot, onPm: askPm, onSpec: specInput, onMilestone: milestoneInput, getDoc, onLearn: setLearn, onLang: (l) => { const n = normLang(l); if (!n) return { ok: false, error: L("lang 要是 zh 或 en", "lang must be zh or en") }; uiLang = n; process.env.SOCOLLAB_LANG = n; switchRulesLang(); return saveLang(n); } };
-  dash = await startDashboard({ port, lan: v.lan, ...handlers });
-  if (dash.error) dash = await startDashboard({ port: 0, lan: v.lan, ...handlers });
+  dash = await startDashboard({ port, lan: v.lan, lanControl: v["lan-control"], ...handlers });
+  if (dash.error) dash = await startDashboard({ port: 0, lan: v.lan, lanControl: v["lan-control"], ...handlers });
   if (dash.error) {
     console.log(c("\x1b[33m", `儀表板開不起來（${dash.error.message}），改用終端機看就好。`));
     dash = null;
@@ -1408,8 +1420,11 @@ console.log(c(DIM, `規則：${rulesFile}`));
 if (dash) {
   console.log(c(BOLD, `儀表板：${dash.urls[0]}`));
   if (v.lan) {
-    for (const u of dash.urls.slice(1)) console.log(c(BOLD, `手機（同一個 Wi-Fi）：${u}`));
-    console.log(c("\x1b[33m", "注意：--lan 讓同一個網路上的裝置都連得到這個儀表板。網址裡的通行碼就是鑰匙，拿到網址的人能看內容、按緊急停止或暫停、插話給 AI，也能批准或還原受保護的檔案。只在家裡或信任的網路用，用完就關。"));
+    for (const u of dash.urls.slice(1)) console.log(c(BOLD, L(`手機（同一個 Wi-Fi）：${u}`, `Phone (same Wi-Fi): ${u}`)));
+    // v0.35 資安：區網是明碼 HTTP，同一個 Wi-Fi 的人可能看到網址；手機網址預設只能看
+    console.log(c("\x1b[33m", dash.viewOnlyLan
+      ? L("注意：--lan 是明碼傳輸，同一個網路上的人可能看到手機網址。手機網址只能看，不能按停止、插話、批准；這些請在這台電腦上按，或啟動時加 --lan-control。只在家裡或信任的網路用，用完就關。", "Note: --lan is unencrypted, so people on the same network may see the phone link. The phone link can only view: no stop, notes or approvals. Use this computer for those, or start with --lan-control. Use it only at home or on a network you trust, and close it when done.")
+      : L("注意：--lan-control 讓手機網址什麼都能做，而且是明碼傳輸：同一個網路上看到網址的人能按緊急停止或暫停、插話給 AI，也能批准或還原受保護的檔案。只在家裡或信任的網路用，用完就關。", "Note: with --lan-control the phone link can do everything, and it is unencrypted: anyone on the same network who sees the link can stop or pause, send notes to the AIs, and approve or restore protected files. Use it only at home or on a network you trust, and close it when done.")));
   }
   if (!v["no-open"] && process.stdout.isTTY) openBrowser(dash.urls[0]);
 } else {
@@ -2661,13 +2676,16 @@ async function publishNow(tool) {
   const r = await publishPreview(tool, previewInfo.dir, { cwd: workspace, signal: stopper.signal });
   if (r.ok) {
     previewInfo = { ...previewInfo, publishing: false, published: { tool, url: r.url, at: new Date().toISOString() } };
-    journal.write({ type: "preview_published", runId, tool, url: r.url });
-    pmPush("pm", L(`預覽網址發佈好了（${tool}）：${r.url}`, `The preview link is live (${tool}): ${r.url}`), { by: pmName ?? origRoles.lead });
+    journal.write({ type: "preview_published", runId, tool, url: r.url, files: r.files, skipped: r.skipped });
+    // 說清楚放上去幾個檔案、哪些沒放（v0.35 資安：.collab、點開頭的檔案、金鑰檔不會上傳）
+    pmPush("pm", L(`預覽網址發佈好了（${tool}）：${r.url}\n放上去 ${r.files} 個檔案；.collab、點開頭的檔案（像 .env、.git）、node_modules 和金鑰檔沒有放上去。`, `The preview link is live (${tool}): ${r.url}\nUploaded ${r.files} files; .collab, dot files (like .env and .git), node_modules and key files were left out.`), { by: pmName ?? origRoles.lead });
     appendFileSync(logMd, L(`\n## 🔗 預覽網址\n\n${r.url}（用 ${tool} 發佈）\n`, `\n## 🔗 Preview link\n\n${r.url} (published with ${tool})\n`), "utf8");
   } else {
     const why = redact(String(r.error ?? ""));
     previewInfo = { ...previewInfo, publishing: false, error: r.login
       ? L(`${tool} 還沒登入：在終端機打「${tool} login」登入後再按一次。`, `${tool} isn't signed in: run "${tool} login" in a terminal, then press again.`)
+      : r.tooBig ? L("網站資料夾太大（超過 2 萬個檔案或 500 MB），沒有發佈。", "The website folder is too big (over 20,000 files or 500 MB), so nothing was published.")
+      : r.empty ? L("網站資料夾裡沒有可以公開的檔案，沒有發佈。", "The website folder has no files that can be made public, so nothing was published.")
       : L(`發佈沒成功：${why}`, `Publishing didn't work: ${why}`) };
     journal.write({ type: "preview_publish_failed", runId, tool, login: Boolean(r.login) });
   }
@@ -2906,6 +2924,12 @@ async function runWorkers(agent, prompt, subsIn, dt, say, logFile, round, signal
     const w = dt.workers[k];
     const m = modules.find((x) => x.letter === subs[k].mod);
     if (!swarmOn || !m?.test || v["no-tests"] || w.status !== "ok" || signal.aborted) return;
+    const held = testHeld(m.test);
+    if (held) {
+      w.test = { held: true, cmd: m.test, why: held };
+      say(L(`🐝 #${k + 1} 模組 ${m.letter} 的測試沒跑：${held}`, `🐝 #${k + 1}: module ${m.letter} tests not run: ${held}`), "dim");
+      return;
+    }
     w.test = { running: true, cmd: m.test };
     dash?.notify?.();
     const r = await runTest(m.test, { cwd: workspace, timeoutMs: Math.max(10, Number(v["test-timeout"]) || 300) * 1000, signal });
@@ -3153,7 +3177,10 @@ async function runGuards(dt) {
   const dupes = changed ? findDupes(workspace, lastFiles, [...ch.added, ...ch.modified]) : [];
   const dupMs = Date.now() - t0;
   let tests = [];
-  const plan = v["no-tests"] ? [] : testPlan(modules, [...new Set([...letters, ...touchedModules(ch, modules)])].sort(), allTestsCmd || detectTestCmd(workspace));
+  const held = [];
+  const plan0 = v["no-tests"] ? [] : testPlan(modules, [...new Set([...letters, ...touchedModules(ch, modules)])].sort(), allTestsCmd || detectTestCmd(workspace));
+  // 限制權限：不能替 AI 跑的測試先拿出來，寫進交接簿讓你知道（v0.35 資安）
+  const plan = plan0.filter((p) => { const why = testHeld(p.cmd); if (why) held.push({ cmd: p.cmd, letter: p.letter, why }); return !why; });
   // 沒改檔案、上次也過了：不用再跑
   if (plan.length && (changed || !lastGuard?.tests?.length || lastGuard.tests.some((t) => !t.ok))) {
     banner(L(`🧪 測試：${plan.map((p) => p.cmd).join("、")}`, `🧪 Tests: ${plan.map((p) => p.cmd).join(", ")}`));
@@ -3164,13 +3191,14 @@ async function runGuards(dt) {
       console.log(r.ok ? c("\x1b[32m", `✓ ${p.cmd}（${r.secs} 秒）`) : c("\x1b[33m", `✗ ${p.cmd}${r.timedOut ? L("（超時）", " (timed out)") : ""}：${r.out.split("\n").slice(-3).join(" ").slice(0, 200)}`));
     }
   } else if (lastGuard?.tests?.length && !changed) tests = lastGuard.tests;
-  const g = { tests, cross, dupes, dupMs, letters };
+  const g = { tests, cross, dupes, dupMs, letters, held: held.length ? held : undefined };
   dt.guard = g;
   lastGuard = g;
-  journal.write({ type: "guard", runId, n: dt.n, tests, cross, dupes });
+  journal.write({ type: "guard", runId, n: dt.n, tests, cross, dupes, held: held.length ? held : undefined });
   const bad = tests.filter((t) => !t.ok).length;
   const lines = [];
   if (tests.length) lines.push(bad ? L(`🧪 測試 ${tests.length - bad}/${tests.length} 通過，沒過的要先修好才能驗收`, `🧪 Tests ${tests.length - bad}/${tests.length} passed; the failing ones must be fixed before sign-off`) : L(`🧪 測試全部通過（${tests.length} 個）`, `🧪 All tests passed (${tests.length})`));
+  for (const h of held) lines.push(L(`🧪 沒跑 ${h.cmd}：${h.why}`, `🧪 Not run ${h.cmd}: ${h.why}`));
   if (cross.length) lines.push(L(`⚠ 跨模組修改：${cross.map((x) => `${x.path}（${x.owner}）`).join("、")}`, `⚠ Cross-module changes: ${cross.map((x) => `${x.path} (${x.owner})`).join(", ")}`));
   if (dupes.length) lines.push(L(`⧉ 疑似重複的程式碼 ${dupes.length} 處`, `⧉ ${dupes.length} possible duplicate code block${dupes.length === 1 ? "" : "s"}`));
   for (const l of lines) console.log(c(DIM, l));

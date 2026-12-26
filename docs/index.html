@@ -571,7 +571,7 @@ footer nav a { text-decoration: none; } footer nav a:hover { color: var(--ink); 
 <main id="main">
   <section class="hero" id="top">
     <div class="wrap">
-      <a class="pill rise" href="https://github.com/EricChung24/socollab/blob/main/CHANGELOG.md"><b>v0.34.0</b><i></i>更新紀錄<span class="ico ico-chevron-right" aria-hidden="true"></span></a>
+      <a class="pill rise" href="https://github.com/EricChung24/socollab/blob/main/CHANGELOG.md"><b>v0.35.0</b><i></i>更新紀錄<span class="ico ico-chevron-right" aria-hidden="true"></span></a>
       <h1 class="rise d1"><span>交給 AI 輪流做，</span><span class="b">做到驗收通過為止</span></h1>
       <p class="sub rise d2">一位規劃和審查，一位動手寫。Claude Code、Codex、Gemini CLI 都能上場，你在瀏覽器裡看他們交棒。</p>
       <div class="actions rise d3">
@@ -675,7 +675,7 @@ footer nav a { text-decoration: none; } footer nav a:hover { color: var(--ink); 
       <div class="safe">
         <div class="box">
           <h3>SoCollab 絕不會</h3>
-          <ul><li><span class="ico ico-shield-check" aria-hidden="true"></span><span>讀取或保存你的密碼</span></li><li><span class="ico ico-shield-check" aria-hidden="true"></span><span>把 API key 寫進專案、日誌或報告（選用的金鑰放在電腦的保險箱，只顯示末四碼）</span></li><li><span class="ico ico-shield-check" aria-hidden="true"></span><span>把儀表板開到網路上（只在這台電腦的 127.0.0.1）</span></li><li><span class="ico ico-shield-check" aria-hidden="true"></span><span>自動把成果發佈到網路，要你自己按才會上傳</span></li><li><span class="ico ico-shield-check" aria-hidden="true"></span><span>動你自己的 git，或把版本點推送到網路上</span></li><li><span class="ico ico-shield-check" aria-hidden="true"></span><span>沒經過你打開，就用 API key 按用量計費</span></li></ul>
+          <ul><li><span class="ico ico-shield-check" aria-hidden="true"></span><span>讀取或保存你的密碼</span></li><li><span class="ico ico-shield-check" aria-hidden="true"></span><span>把 API key 寫進專案、日誌或報告（選用的金鑰放在電腦的保險箱，只顯示末四碼）</span></li><li><span class="ico ico-shield-check" aria-hidden="true"></span><span>把儀表板開到網路上（只在這台電腦的 127.0.0.1）</span></li><li><span class="ico ico-shield-check" aria-hidden="true"></span><span>自動把成果發佈到網路，要你自己按才會上傳；上傳時 .collab 交接紀錄、.env、金鑰檔都不放上去</span></li><li><span class="ico ico-shield-check" aria-hidden="true"></span><span>把 GITHUB_TOKEN 這類別的服務的金鑰交給 AI</span></li><li><span class="ico ico-shield-check" aria-hidden="true"></span><span>動你自己的 git，或把版本點推送到網路上</span></li><li><span class="ico ico-shield-check" aria-hidden="true"></span><span>沒經過你打開，就用 API key 按用量計費</span></li></ul>
           <h3 class="askl">會先停下來問你</h3>
           <ul class="askl"><li><span class="ico ico-lock" aria-hidden="true"></span><span>動到 .env、金鑰、雲端帳號設定</span></li><li><span class="ico ico-lock" aria-hidden="true"></span><span>一次刪掉很多檔案</span></li></ul>
         </div>
@@ -683,7 +683,8 @@ footer nav a { text-decoration: none; } footer nav a:hover { color: var(--ink); 
           <div class="tb"><span class="ico ico-terminal" aria-hidden="true"></span>給 AI 的子程序預設會拿掉這些環境變數</div>
           <pre><span class="k">ANTHROPIC_API_KEY</span>  <span class="x">→ 拿掉</span>
 <span class="k">OPENAI_API_KEY</span>  <span class="x">→ 拿掉</span>
-<span class="k">CODEX_API_KEY</span>  <span class="x">→ 拿掉</span></pre>
+<span class="k">CODEX_API_KEY</span>  <span class="x">→ 拿掉</span>
+<span class="k">GITHUB_TOKEN</span>  <span class="x">→ 拿掉</span></pre>
           <div class="ft"><span class="ico ico-lock" aria-hidden="true"></span>儀表板只聽 127.0.0.1</div>
         </div>
       </div>

@@ -13,8 +13,8 @@ on:
       - lib/pixel.mjs
       - .github/workflows/octopus.yml
 
-permissions:
-  contents: write
+# 整個 workflow 預設什麼權限都沒有，只有要推 output 分支的那個 job 拿寫入權限（v0.35 資安）
+permissions: {}
 
 concurrency:
   group: contrib-octopus
@@ -24,10 +24,15 @@ jobs:
   draw:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v4
+      # actions 鎖在固定的 commit（後面註明是哪一版），標籤被改掉也不會換成別的程式碼
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false # 後面自己用 token 推，不把 token 留在 .git/config
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 20
 

@@ -6,9 +6,21 @@ None of the skills in this folder were written for SoCollab. They are unmodified
 
 | 包 / Pack | 原始倉庫 / Repository | 作者 / Author | 授權 / License | 版本 / Commit | 內建的 skill / Bundled skills |
 |---|---|---|---|---|---|
-| Grill Me | https://github.com/mattpocock/skills | Matt Pocock | MIT ([LICENSE](mattpocock-skills/LICENSE)) | `6634aff` | `grill-me`, `grilling` |
-| Superpowers | https://github.com/obra/superpowers | Jesse Vincent (obra) | MIT ([LICENSE](superpowers/LICENSE)) | `522986d` | `brainstorming`, `writing-plans`, `executing-plans`, `test-driven-development`, `systematic-debugging`, `verification-before-completion`, `requesting-code-review`, `receiving-code-review` |
-| ECC (Everything Claude Code) | https://github.com/affaan-m/ECC | Affaan Mustafa | MIT ([LICENSE](ecc/LICENSE)) | `58749dc` | `tdd-workflow`, `verification-loop`, `coding-standards`, `security-review`, `search-first`, `api-design`, `error-handling`, `e2e-testing`, `backend-patterns`, `frontend-patterns` |
+| Grill Me | https://github.com/mattpocock/skills | Matt Pocock | MIT ([LICENSE](mattpocock-skills/LICENSE)) | `6634aff3416b6cd9cc6ac825ab68349096ff35eb` | `grill-me`, `grilling` |
+| Superpowers | https://github.com/obra/superpowers | Jesse Vincent (obra) | MIT ([LICENSE](superpowers/LICENSE)) | `522986dabe61efd8bee711a6ffe30df679cf6195` | `brainstorming`, `writing-plans`, `executing-plans`, `test-driven-development`, `systematic-debugging`, `verification-before-completion`, `requesting-code-review`, `receiving-code-review` |
+| ECC (Everything Claude Code) | https://github.com/affaan-m/ECC | Affaan Mustafa | MIT ([LICENSE](ecc/LICENSE)) | `58749dcbb288910eafe63fe521fe4180beb05596` | `tdd-workflow`, `verification-loop`, `coding-standards`, `security-review`, `search-first`, `api-design`, `error-handling`, `e2e-testing`, `backend-patterns`, `frontend-patterns` |
+
+## 檔案有沒有被改過 / Integrity check
+
+`SHA256SUMS` 記著這裡每個檔案的 SHA-256（換行一律當成 LF 算）。每一個檔案都跟上表那個 commit 的原始檔案一模一樣（2026-12-26 逐一比對過）。SoCollab 每次用之前會比對，有檔案被改過、多了或少了，那一套就不用，並在終端機提醒你。
+
+`SHA256SUMS` lists the SHA-256 of every file here (line endings counted as LF). Every file is byte-for-byte the same as the original at the commit in the table above (checked one by one on 2026-12-26). SoCollab checks them before use; if a file was changed, added or removed, that pack isn't used and the terminal tells you.
+
+## 附帶的腳本 / Bundled scripts
+
+Superpowers 的 `brainstorming/scripts/` 附了一個會在本機開小伺服器的 shell 腳本（只綁 127.0.0.1）。SoCollab 不會執行它，也要求 AI 不要自己跑；不過權限「全開」時 AI 技術上跑得了，所以在這裡註明。
+
+Superpowers' `brainstorming/scripts/` includes a shell script that starts a small local server (bound to 127.0.0.1 only). SoCollab never runs it and tells the AIs not to; with "full" permissions an AI technically could, so it's noted here.
 
 ## 為什麼只放這些 / Why only these
 
