@@ -571,7 +571,7 @@ footer nav a { text-decoration: none; } footer nav a:hover { color: var(--ink); 
 <main id="main">
   <section class="hero" id="top">
     <div class="wrap">
-      <a class="pill rise" href="https://github.com/EricChung24/socollab/blob/main/CHANGELOG.en.md"><b>v0.34.0</b><i></i>Changelog<span class="ico ico-chevron-right" aria-hidden="true"></span></a>
+      <a class="pill rise" href="https://github.com/EricChung24/socollab/blob/main/CHANGELOG.en.md"><b>v0.35.0</b><i></i>Changelog<span class="ico ico-chevron-right" aria-hidden="true"></span></a>
       <h1 class="rise d1"><span>Two AIs take turns</span><span class="b">until the work passes</span></h1>
       <p class="sub rise d2">One plans and reviews, the other builds. Claude Code, Codex and Gemini CLI can all play, and you watch the hand-overs in your browser.</p>
       <div class="actions rise d3">
@@ -675,7 +675,7 @@ footer nav a { text-decoration: none; } footer nav a:hover { color: var(--ink); 
       <div class="safe">
         <div class="box">
           <h3>SoCollab never</h3>
-          <ul><li><span class="ico ico-shield-check" aria-hidden="true"></span><span>Reads or stores your passwords</span></li><li><span class="ico ico-shield-check" aria-hidden="true"></span><span>Writes an API key into the project, logs or reports (an optional key goes into your computer's own safe and only its last 4 characters are shown)</span></li><li><span class="ico ico-shield-check" aria-hidden="true"></span><span>Opens the dashboard to the network (it listens on 127.0.0.1 only)</span></li><li><span class="ico ico-shield-check" aria-hidden="true"></span><span>Publishes your work online unless you press the button yourself</span></li><li><span class="ico ico-shield-check" aria-hidden="true"></span><span>Touches your own git or pushes version points online</span></li><li><span class="ico ico-shield-check" aria-hidden="true"></span><span>Bills you per use through an API key unless you turned that on</span></li></ul>
+          <ul><li><span class="ico ico-shield-check" aria-hidden="true"></span><span>Reads or stores your passwords</span></li><li><span class="ico ico-shield-check" aria-hidden="true"></span><span>Writes an API key into the project, logs or reports (an optional key goes into your computer's own safe and only its last 4 characters are shown)</span></li><li><span class="ico ico-shield-check" aria-hidden="true"></span><span>Opens the dashboard to the network (it listens on 127.0.0.1 only)</span></li><li><span class="ico ico-shield-check" aria-hidden="true"></span><span>Publishes your work online unless you press the button yourself; even then the .collab handoff log, .env and key files stay out</span></li><li><span class="ico ico-shield-check" aria-hidden="true"></span><span>Hands the AIs other services' keys like GITHUB_TOKEN</span></li><li><span class="ico ico-shield-check" aria-hidden="true"></span><span>Touches your own git or pushes version points online</span></li><li><span class="ico ico-shield-check" aria-hidden="true"></span><span>Bills you per use through an API key unless you turned that on</span></li></ul>
           <h3 class="askl">It stops and asks first</h3>
           <ul class="askl"><li><span class="ico ico-lock" aria-hidden="true"></span><span>Before touching .env, keys or cloud account settings</span></li><li><span class="ico ico-lock" aria-hidden="true"></span><span>Before deleting many files at once</span></li></ul>
         </div>
@@ -683,7 +683,8 @@ footer nav a { text-decoration: none; } footer nav a:hover { color: var(--ink); 
           <div class="tb"><span class="ico ico-terminal" aria-hidden="true"></span>Removed from the AIs' child processes by default</div>
           <pre><span class="k">ANTHROPIC_API_KEY</span>  <span class="x">→ removed</span>
 <span class="k">OPENAI_API_KEY</span>  <span class="x">→ removed</span>
-<span class="k">CODEX_API_KEY</span>  <span class="x">→ removed</span></pre>
+<span class="k">CODEX_API_KEY</span>  <span class="x">→ removed</span>
+<span class="k">GITHUB_TOKEN</span>  <span class="x">→ removed</span></pre>
           <div class="ft"><span class="ico ico-lock" aria-hidden="true"></span>The dashboard listens on 127.0.0.1 only</div>
         </div>
       </div>

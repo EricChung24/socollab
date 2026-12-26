@@ -33,8 +33,11 @@ jobs:
       NO_COLOR: "1"
       CI: "1"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      # actions 鎖在固定的 commit（後面註明是哪一版）；測試不需要推東西，不把 token 留在 .git/config
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: ${{ matrix.node }}
       - name: Git identity for version points
@@ -51,7 +54,7 @@ jobs:
       - name: Install a browser for the click-every-button test
         if: ${{ !cancelled() }}
         run: |
-          npm i --no-save --no-audit --no-fund playwright@1
+          npm i --no-save --no-audit --no-fund playwright@1.66.1
           npx playwright install --with-deps chromium
       - name: Click every button (launcher, dashboard, PM panel, close-out)
         if: ${{ !cancelled() }}
@@ -60,7 +63,7 @@ jobs:
           COLLAB_REQUIRE_BROWSER: "1"
       - name: Keep screenshots when something fails
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: screenshots-${{ matrix.os }}-node${{ matrix.node }}
           path: test-artifacts/

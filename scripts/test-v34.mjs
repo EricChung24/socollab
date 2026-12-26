@@ -26,7 +26,7 @@ ok(/@media \(max-width: 520px\) \{ \.dock \.btns \{ display: grid; grid-template
 ok(/\.acc \.st \.t \{ overflow-wrap: anywhere; \}/.test(launcher) && !/\.acc \.st \.t \{ word-break: break-all; \}/.test(launcher), "帳號狀態的長字只在放不下時才斷");
 ok(/if \(!log\.querySelector\("li:not\(\.empty\)"\)\) \{ if \(!emptyLi\)/.test(pm) && !/first\.classList\.contains\("empty"\)\) first\.remove\(\)/.test(pm), "PM 對話框沒有對話時，說明不會被下一次重畫拿掉");
 ok(/\.pill \{[^}]*color: color-mix\(in srgb, var\(--st, var\(--muted\)\) 62%, var\(--text, var\(--fg\)\)\); background: color-mix\(in srgb, var\(--st, var\(--muted\)\) 14%, var\(--surface, var\(--bg\)\)\);/.test(polish), "狀態標籤底色不透明、字用內文的深色");
-ok(JSON.parse(read("package.json")).version === "0.34.0", "版本是 0.34.0");
+ok(/^0\.(3[4-9]|[4-9]\d)\./.test(JSON.parse(read("package.json")).version), "版本是 0.34.0 以後");
 
 console.log(bad ? `\n✖ ${bad} 項沒過` : "\n✔ 全部通過");
 process.exit(bad ? 1 : 0);

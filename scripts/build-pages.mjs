@@ -169,6 +169,8 @@ for (const lang of ["zh", "en"]) {
   let html = raw
     .replace("<title>SoCollab 儀表板</title>", lang === "en" ? "<title>SoCollab dashboard · demo</title>" : "<title>SoCollab 儀表板 · 展示</title>")
     .replace("<head>", "<head>\n" + sw.head)
+    // 離線報告不能連任何地方；展示頁要讀同一個資料夾的 report.pdf，所以只放行同一個網站
+    .replace("connect-src 'none'", () => "connect-src 'self'")
     .replace("<script>\n", "<script>\nwindow.__AUTOPLAY__ = true;\n")
     .replace(/<\/body>(?![\s\S]*<\/body>)/, sw.tail + "\n</body>");
   if (lang === "en") html = html.replace(/<html lang="zh-Hant">/, '<html lang="en">').split('fetch("report.pdf"').join('fetch("' + DEMO.en.pdf + '"');
