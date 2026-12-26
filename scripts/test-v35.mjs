@@ -238,7 +238,7 @@ const dashMod = await import("../lib/dashboard.mjs");
   const crlf = path.join(tmp, "packs-crlf");
   cpSync(PACK_ROOT, crlf, { recursive: true });
   const f = path.join(crlf, "mattpocock-skills", "grilling", "SKILL.md");
-  writeFileSync(f, readFileSync(f, "utf8").replace(/\n/g, "\r\n"));
+  writeFileSync(f, readFileSync(f, "utf8").replace(/\r?\n/g, "\r\n"));
   ok(packProblems("grill-me", { root: crlf }).length === 0, "13 內建 skill：Windows 存成 CRLF 也算一樣");
   const readme = read("third_party/skills/README.md");
   ok(PACKS.every((p) => readme.includes(p.commitFull)) && /SHA256SUMS/.test(readme) && /brainstorming\/scripts\//.test(readme), "13 出處說明：完整 commit、雜湊清單、附帶腳本都有寫");
