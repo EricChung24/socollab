@@ -129,7 +129,7 @@ for (const zhText of ["模組 A：", "⏸ 等前面", "↷ 跳過", "第 2 批 �
 const ws = path.join(tmp, "ws");
 const port = 19000 + Math.floor(Math.random() * 2000);
 const child = spawn(process.execPath, [path.join(ROOT, "collab.mjs"), "--mock", "--auto-close", "--no-open", "--claude-workers", "2", "--codex-workers", "1", "--port", String(port), "-w", ws, "做一個 hello 網頁"], {
-  cwd: tmp, env: { ...process.env, COLLAB_MOCK_DELAY: "500", COLLAB_DASH_LINGER_MS: "200", COLLAB_WORKER_DIR: path.join(tmp, "workers"), NO_COLOR: "1" }, stdio: ["ignore", "pipe", "pipe"],
+  cwd: tmp, env: { ...process.env, COLLAB_MOCK_DELAY: "200", COLLAB_DASH_LINGER_MS: "200", COLLAB_WORKER_DIR: path.join(tmp, "workers"), NO_COLOR: "1" }, stdio: ["ignore", "pipe", "pipe"],
 });
 let out = "";
 child.stdout.on("data", (b) => (out += b));

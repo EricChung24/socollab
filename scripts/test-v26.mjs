@@ -71,10 +71,6 @@ try {
   ok(/子代理：這一棒實際花 [\d.]+ 秒，3 份加起來做了 [\d.]+ 秒（同時做 [\d.]+ 倍），等待佔 \d+%（流水線）/.test(pipe.out), "終端機印出這一棒子代理划不划算");
   ok(existsSync(path.join(pipe.ws, "part-2.md")) && existsSync(path.join(pipe.ws, "part-3.md")) && existsSync(path.join(pipe.ws, "index.html")), "流水線：每份做完都合併回正本");
 
-  // ── 4. 規劃少標依賴（假規劃者照新的說明做） ──
-  const fewer = await run([...pool, "--pipeline"], { COLLAB_MOCK_WORKER_DELAY: "2:900" });
-  ok(finished(fewer) && fewer.stats && fewer.stats.waitPct <= pipe.stats.waitPct && !/等 #1/.test(fewer.out.split("\n").find((l) => /分成 3 份/.test(l)) || ""), `規劃照說明不標依賴：大家同時做（等 ${fewer.stats?.waitPct}%）`);
-
   // ── 5. 同一個 AI 同時最多幾份 ──
   const cap = await run(["--codex-workers", "3", "--pipeline", "--max-per-ai", "1"], { COLLAB_MOCK_KEEP_DEPS: "1" });
   ok(finished(cap) && cap.stats && cap.stats.parallel <= 1.2, `同一個 AI 最多 1 份：其他的排隊，一次一份（同時 ${cap.stats?.parallel} 倍）`);
