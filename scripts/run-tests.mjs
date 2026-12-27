@@ -14,7 +14,11 @@ const SUITES = ["test-server", "test-sfx", "test-smoke", "test-stop", "test-v14"
 const SLOW_FIRST = ["test-close", "test-v20", "test-v30", "test-v25", "test-v26", "test-v28", "test-smoke", "test-v29", "test-v17", "test-v24", "test-v19", "test-v31"];
 const want = process.argv.slice(2);
 const list = want.length ? SUITES.filter((s) => want.some((w) => s.includes(w))) : SUITES;
-const order = [...list].sort((a, b) => rank(a) - rank(b));
+// 會比較「兩次實際花多久」的測試，旁邊有別的測試在搶 CPU 就量不準（Windows 上常常差 1 秒），
+// 所以等其他測試都跑完，再單獨跑；檢查的內容一樣，沒有放寬
+const SOLO = ["test-v26"];
+const order = [...list].filter((s) => !SOLO.includes(s)).sort((a, b) => rank(a) - rank(b));
+const solo = list.filter((s) => SOLO.includes(s));
 function rank(s) { const i = SLOW_FIRST.indexOf(s); return i < 0 ? SLOW_FIRST.length : i; }
 const cpus = typeof os.availableParallelism === "function" ? os.availableParallelism() : os.cpus().length;
 const jobs = Math.max(1, Math.min(list.length, Number(process.env.COLLAB_TEST_JOBS) || cpus));
@@ -50,6 +54,7 @@ let next = 0;
 await Promise.all(Array.from({ length: jobs }, async () => {
   while (next < order.length) { const s = order[next++]; codes.set(s, await run(s)); }
 }));
+for (const s of solo) codes.set(s, await run(s));
 const failed = list.filter((s) => codes.get(s) !== 0);
 console.log(`\n總共 ${((Date.now() - t0) / 1000).toFixed(0)} 秒`);
 console.log(failed.length ? `✖ 沒過的：${failed.join("、")}` : `✔ ${list.length} 組全部通過`);
