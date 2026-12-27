@@ -28,15 +28,15 @@ import { buildSnapshot, startDashboard, staticSnapshotHtml } from "./lib/dashboa
 import { buildReportPdf } from "./lib/report-pdf.mjs";
 import { fileDiff } from "./lib/diff.mjs";
 import { Journal, describeChanges, diffSnapshots, snapshot } from "./lib/journal.mjs";
-import { DEFAULT_PROTECT_EN, DEFAULT_PROTECT_ZH, defaultProtect, findProtected, parseProtect } from "./lib/protect.mjs";
+import { DEFAULT_PROTECT_EN, DEFAULT_PROTECT_ZH, findProtected, parseProtect } from "./lib/protect.mjs";
 import { findWebRoot, publishPreview, publishTools, startPreview } from "./lib/preview.mjs";
 import { withArchDiagram } from "./lib/archdiagram.mjs";
 import { ARCH_ROUND, CLARIFY_ROUNDS, idRule, chatPrompt, clarifyPrompt, learnPrompt, milestonePrompt, mergeTasks, mockPm, parseChat, parseClarify, parseTasks, stripFenced, taskBlock } from "./lib/pm.mjs";
 import { fmtDateTime } from "./lib/lang.mjs";
 import { saveAttachment } from "./lib/attach.mjs";
 import { scanTree } from "./lib/filemap.mjs";
-import { MAX_WORKERS, SUBTASK_ASK, copyWorkspace, copyWorkspaceAsync, mergeBack, parseSubtasks, planSlices, releaseAll, subtasksDoc, workerPrompt, workerRoot } from "./lib/workers.mjs";
-import { gitAvailable, initVersions, listVersions, resolveVersion, restoreVersion, saveVersion } from "./lib/versions.mjs";
+import { MAX_WORKERS, SUBTASK_ASK, copyWorkspaceAsync, mergeBack, parseSubtasks, planSlices, releaseAll, subtasksDoc, workerPrompt, workerRoot } from "./lib/workers.mjs";
+import { initVersions, resolveVersion, restoreVersion, saveVersion } from "./lib/versions.mjs";
 import { gitApi, gitSnapshot } from "./lib/gitgraph.mjs";
 import { installSkill, installedSkills, listSkills, parseSuggest, removeSkill, searchSkills, skillAsk, skillBodies, skillSources, skillsInText } from "./lib/skills.mjs";
 import { packById, packInfo, packProblems, packSources, parsePacks, PACK_ROOT } from "./lib/skill-packs.mjs";
@@ -553,7 +553,6 @@ const opts = {
   claudeModel: v["claude-model"],
   codexModel: v["codex-model"],
   geminiModel: v["gemini-model"],
-  allowShell: v["allow-shell"],
   perm: v.perm ?? (v["allow-shell"] ? "workspace" : "full"),
   timeoutMs: timeoutMin * 60_000,
   // 資安防護：Claude 先擋掉危險指令；Codex 實作時改用「只能寫工作資料夾」的沙盒
