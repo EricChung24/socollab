@@ -87,10 +87,13 @@ jobs:
         run: |
           git config --global user.name "ci"
           git config --global user.email "ci@example.invalid"
+      # 只有 Linux 需要 --with-deps（補系統函式庫）。Windows 加了它會多裝 Media Foundation，
+      # 要等 3 分鐘，但無頭瀏覽器按按鈕用不到；macOS 加不加都一樣。
       - name: Install a browser for the click-every-button test
+        shell: bash
         run: |
           npm i --no-save --no-audit --no-fund playwright@1.66.1
-          npx playwright install --with-deps chromium
+          if [ "$RUNNER_OS" = "Linux" ]; then npx playwright install --with-deps chromium; else npx playwright install chromium; fi
       - name: Click every button (launcher, dashboard, PM panel, close-out)
         run: node scripts/test-browser.mjs
         env:
