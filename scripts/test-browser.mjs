@@ -26,6 +26,10 @@ if (!pw) {
   process.exit(0);
 }
 
+// 中文、英文兩輪互不相干；CI 把它們分給兩台機器同時跑（COLLAB_BROWSER_LANGS=zh 或 en），平常兩輪都跑
+const LANGS = (process.env.COLLAB_BROWSER_LANGS || "zh,en").split(",").map((s) => s.trim()).filter((s) => s === "zh" || s === "en");
+if (!LANGS.length) { console.log("✖ COLLAB_BROWSER_LANGS 只能是 zh、en 或 zh,en"); process.exit(1); }
+
 const CLEAN = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/KEY|TOKEN|SECRET|PASSWORD/i.test(k)));
 const tmp = mkdtempSync(path.join(os.tmpdir(), "collab-browser-"));
 mkdirSync(ART, { recursive: true });
@@ -228,7 +232,7 @@ async function waitFor(fn, ms, what) {
 }
 
 try {
-  for (const lang of ["zh", "en"]) {
+  for (const lang of LANGS) {
     const home = path.join(tmp, "home-" + lang);
     const port = 21000 + Math.floor(Math.random() * 20000);
     const ui = spawn(process.execPath, [path.join(ROOT, "collab.mjs"), "ui", "--no-open", "--port", String(port), "--lang", lang], {
