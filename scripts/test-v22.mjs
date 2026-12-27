@@ -142,6 +142,14 @@ const snap = gitSnapshot(ws);
 ok(snap.graphs.project.ok && snap.graphs.versions.reason === "no-versions", "報告裡帶著兩個來源的分支圖");
 ok(Object.keys(snap.commits).length === 5 && Object.keys(snap.diffs).some((k) => k.endsWith("|a.txt")), "報告裡也帶著提交細節和差異");
 ok(!JSON.stringify(snap).includes(tmp) && !JSON.stringify(snap).includes("example.invalid"), "報告裡沒有本機路徑，也沒有作者的信箱");
+// 做報告時會一次讀好幾個檔案、同一個提交只讀一次：結果要跟一個一個點開看的一模一樣（改名、二進位、合併都在裡面）
+const sameDetail = Object.entries(snap.commits).every(([k, v]) => JSON.stringify(v) === JSON.stringify(commitDetail(ws, ...k.split("|"))));
+const sameDiff = Object.entries(snap.diffs).every(([k, v]) => {
+  const [src, h, ...f] = k.split("|");
+  const { ok: _ok, ...one } = commitFileDiff(ws, src, h, f.join("|"));
+  return JSON.stringify(v) === JSON.stringify(one);
+});
+ok(sameDetail && sameDiff && Object.keys(snap.diffs).length >= 5, "報告裡的提交細節和差異，跟一個一個點開看的一模一樣");
 
 // ── 儀表板：有按鈕、有 /api/git ──
 const dash = readFileSync(path.join(ROOT, "lib", "dashboard.mjs"), "utf8");
