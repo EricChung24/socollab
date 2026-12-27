@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { ATTACH_DIR, ATTACH_LIMIT, ATTACH_MAX, safeAttachName, saveAttachment } from "../lib/attach.mjs";
 import { ANNOTATE_CSS, ANNOTATE_HTML, ANNOTATE_JS } from "../lib/annotate.mjs";
 import { startDashboard } from "../lib/dashboard.mjs";
-import { copyWorkspace } from "../lib/workers.mjs";
+import { copyWorkspaceAsync } from "../lib/workers.mjs";
 import { diffSnapshots, snapshot } from "../lib/journal.mjs";
 import { ICON_EMOJI, ICON_SVG } from "../lib/icons.mjs";
 import { makeTr } from "../lib/i18n.mjs";
@@ -52,7 +52,7 @@ ok(saveAttachment(lim, "one-more.txt", Buffer.from("x")).ok === false, `一個�
 // ── 子代理的分身也拿得到附件，但拿不到交接簿等其他 .collab 檔案 ──
 writeFileSync(path.join(ws, ".collab", "LOG.md"), "log");
 const clone = path.join(tmp, "clone");
-copyWorkspace(ws, clone);
+await copyWorkspaceAsync(ws, clone);
 ok(existsSync(path.join(clone, a1.path)), "子代理的分身裡有附件");
 ok(!existsSync(path.join(clone, ".collab", "LOG.md")), "分身裡沒有交接簿（.collab 其他檔案照樣不複製）");
 ok(existsSync(path.join(clone, "index.html")), "一般檔案照樣複製");

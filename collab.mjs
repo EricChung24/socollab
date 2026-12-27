@@ -35,7 +35,7 @@ import { ARCH_ROUND, CLARIFY_ROUNDS, idRule, chatPrompt, clarifyPrompt, learnPro
 import { fmtDateTime } from "./lib/lang.mjs";
 import { saveAttachment } from "./lib/attach.mjs";
 import { scanTree } from "./lib/filemap.mjs";
-import { MAX_WORKERS, SUBTASK_ASK, copyWorkspace, copyWorkspaceAsync, mergeBack, parseSubtasks, planSlices, releaseAll, subtasksDoc, workerPrompt, workerRoot } from "./lib/workers.mjs";
+import { MAX_WORKERS, SUBTASK_ASK, copyWorkspaceAsync, mergeBack, parseSubtasks, planSlices, releaseAll, subtasksDoc, workerPrompt, workerRoot } from "./lib/workers.mjs";
 import { gitAvailable, initVersions, listVersions, resolveVersion, restoreVersion, saveVersion } from "./lib/versions.mjs";
 import { gitApi, gitSnapshot } from "./lib/gitgraph.mjs";
 import { installSkill, installedSkills, listSkills, parseSuggest, removeSkill, searchSkills, skillAsk, skillBodies, skillSources, skillsInText } from "./lib/skills.mjs";
