@@ -133,6 +133,28 @@ if (url) {
 } else console.log(out.slice(-2000));
 if (child.exitCode == null) child.kill();
 
+// ── 快照加速：沒變的檔案用上次的指紋，改過的（含同大小、同一秒內）一定看得出來 ──
+{
+  const sw = path.join(tmp, "snapws");
+  const sb = path.join(tmp, "snapblobs");
+  mkdirSync(path.join(sw, "src"), { recursive: true });
+  mkdirSync(sb, { recursive: true });
+  for (let i = 0; i < 20; i++) writeFileSync(path.join(sw, "src", `f${i}.js`), `export const x = ${i};\n`);
+  await sleep(2100); // 放超過 2 秒，記錄才會被信任
+  const s1 = snapshot(sw, sb);
+  const s2 = snapshot(sw, sb);
+  ok(JSON.stringify(s1) === JSON.stringify(s2), "沒改東西，兩次快照一模一樣");
+  writeFileSync(path.join(sw, "src", "f1.js"), "export const x = 9;\n"); // 大小一樣
+  const s3 = snapshot(sw, sb);
+  writeFileSync(path.join(sw, "src", "f1.js"), "export const x = 8;\n"); // 同一秒內再改一次
+  const s4 = snapshot(sw, sb);
+  ok(s3["src/f1.js"] !== s1["src/f1.js"] && s4["src/f1.js"] !== s3["src/f1.js"], "大小一樣、同一秒內連改兩次，指紋都跟著變");
+  ok(diffSnapshots(s1, s4).modified.join() === "src/f1.js", "只有改過的那個檔案算修改");
+  rmSync(path.join(sb, s1["src/f2.js"]));
+  snapshot(sw, sb);
+  ok(existsSync(path.join(sb, s1["src/f2.js"])), "存放的內容被刪掉，下次快照會補回來");
+}
+
 rmSync(tmp, { recursive: true, force: true });
 console.log(failed ? `\n✖ ${failed} 項沒通過` : "\n✔ 全部通過");
 process.exit(failed ? 1 : 0);
