@@ -2,7 +2,7 @@
 // 測試 v0.20 的新東西：版本點（每一棒自動存一版、看差異、退回）和更新後舊紀錄照樣能用
 //   node scripts/test-v20.mjs
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -91,16 +91,18 @@ for (const zhText of ["🕘 版本", "每一棒自動存的版本點：看每一
 
 // ── 整個流程（假 AI）：每一棒自動存版本、控制台能看能退回、FORMAT.json ──
 async function runMock(ws, args, onUrl) {
+  // 要看儀表板的那次才開儀表板、跑慢一點；其他次不開儀表板、跑快一點（不用等網址）
   const port = 19000 + Math.floor(Math.random() * 2000);
-  const child = spawn(process.execPath, [path.join(ROOT, "collab.mjs"), "--mock", "--auto-close", "--no-open", "--port", String(port), "-w", ws, ...args], {
-    cwd: tmp, env: { ...process.env, COLLAB_MOCK_DELAY: "400", COLLAB_DASH_LINGER_MS: "200", COLLAB_WORKER_DIR: path.join(tmp, "workers"), NO_COLOR: "1" }, stdio: ["ignore", "pipe", "pipe"],
+  const dash = onUrl ? ["--no-open", "--port", String(port)] : ["--no-dashboard"];
+  const child = spawn(process.execPath, [path.join(ROOT, "collab.mjs"), "--mock", "--auto-close", ...dash, "-w", ws, ...args], {
+    cwd: tmp, env: { ...process.env, COLLAB_MOCK_DELAY: onUrl ? "100" : "20", COLLAB_DASH_LINGER_MS: "1000", COLLAB_WORKER_DIR: path.join(tmp, "workers"), NO_COLOR: "1" }, stdio: ["ignore", "pipe", "pipe"],
   });
   let out = "";
   child.stdout.on("data", (b) => (out += b));
   child.stderr.on("data", (b) => (out += b));
   const exited = new Promise((res) => child.on("close", res));
   let url = null;
-  for (let i = 0; i < 60 && !url; i++) { url = /http:\/\/127\.0\.0\.1:\d+\/\?t=[0-9a-f]+/.exec(out)?.[0]; if (!url) await sleep(250); }
+  for (let i = 0; onUrl && i < 60 && !url; i++) { url = /http:\/\/127\.0\.0\.1:\d+\/\?t=[0-9a-f]+/.exec(out)?.[0]; if (!url) await sleep(250); }
   if (url && onUrl) await onUrl(url.split("/?")[0], url.split("t=")[1]);
   const code = await Promise.race([exited, sleep(150000).then(() => "timeout")]);
   if (child.exitCode == null) child.kill();
@@ -136,6 +138,9 @@ writeFileSync(path.join(old, ".collab", "journal.jsonl"), stripped.map((e) => JS
 rmSync(path.join(old, ".collab", "FORMAT.json"), { force: true });
 rmSync(path.join(old, ".collab", "MODULES.md"), { force: true });
 const before = readFileSync(path.join(old, ".collab", "journal.jsonl"), "utf8");
+// 接著做可能沿用同一個 runId（同名 PDF 會被蓋掉），所以看「接著做開始之後有沒有寫出 PDF」
+const newestPdf = (d) => (existsSync(d) ? Math.max(0, ...readdirSync(d).filter((f) => /\.pdf$/i.test(f)).map((f) => statSync(path.join(d, f)).mtimeMs)) : 0);
+const pdfBefore = newestPdf(path.join(old, ".collab", "reports"));
 const reRun = await runMock(old, ["--resume", "再加一個關於我們的頁面"]);
 ok(reRun.code === 0, `舊格式的紀錄用 --resume 接著做也能跑完（結束碼 ${reRun.code}）`);
 const bdir = path.join(old, ".collab", "backups");
@@ -147,7 +152,7 @@ ok(JSON.parse(readFileSync(path.join(old, ".collab", "FORMAT.json"), "utf8")).fo
 const mods2 = [...readJournal(old)].reverse().find((e) => Array.isArray(e.modules) && e.modules.length)?.modules ?? [];
 ok(mods2.some((m) => m.letter === "A"), "舊紀錄沒有模組：照案號補上");
 ok(existsSync(path.join(old, HISTORY_DIR)) && listVersions(old).length >= 1, "舊專案接著做時開始存版本點");
-ok(readdirSync(path.join(old, ".collab")).some((f) => /\.pdf$/i.test(f)) || existsSync(path.join(old, ".collab", "reports")), "結案報告照樣產生");
+ok(newestPdf(path.join(old, ".collab", "reports")) > pdfBefore, "結案報告照樣產生（接著做之後寫出新的 PDF）");
 
 rmSync(tmp, { recursive: true, force: true });
 console.log(failed ? `\n✖ ${failed} 項沒通過` : "\n✔ 全部通過");

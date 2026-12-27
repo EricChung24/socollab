@@ -2389,8 +2389,9 @@ async function finish(finalStatus, message) {
       if (wait > 0 && !pdfFetched) console.log(c(DIM, L(`儀表板再開 ${Math.round(wait / 1000)} 秒讓你拿 PDF（按 Ctrl+C 可以直接結束）`, `The dashboard stays open ${Math.round(wait / 1000)} more seconds so you can get the PDF (Ctrl+C to quit now)`)));
       const until = Date.now() + wait;
       while (!pdfFetched && Date.now() < until) await sleep(250);
-      // 拿到了：再開 10 秒（讓你按「在瀏覽器打開 PDF」），最後一次拿完 10 秒才關
-      while (pdfFetched && Date.now() < Math.min(until, lastPdfFetch + 10000)) await sleep(250);
+      // 拿到了：再開 10 秒（讓你按「在瀏覽器打開 PDF」），最後一次拿完 10 秒才關（COLLAB_PDF_GRACE_MS 只給測試縮短用）
+      const grace = Number(process.env.COLLAB_PDF_GRACE_MS ?? 10000);
+      while (pdfFetched && Date.now() < Math.min(until, lastPdfFetch + grace)) await sleep(250);
     }
     if (dash.close) dash.close();
     else dash.server.close();

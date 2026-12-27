@@ -82,7 +82,7 @@ async function scenario(name, fn) {
   mkdirSync(ws, { recursive: true });
   writeFileSync(pidFile, "", "utf8");
   const port = 17000 + Math.floor(Math.random() * 2000);
-  const env = { ...process.env, FAKE_PIDS: pidFile, COLLAB_CLAUDE_BIN: bin, COLLAB_CODEX_BIN: bin, COLLAB_DASH_LINGER_MS: "200", COLLAB_PROC_SCAN_MS: "1000" };
+  const env = { ...process.env, FAKE_PIDS: pidFile, COLLAB_CLAUDE_BIN: bin, COLLAB_CODEX_BIN: bin, COLLAB_DASH_LINGER_MS: "200", COLLAB_PROC_SCAN_MS: "1000", COLLAB_KILL_GRACE_MS: "600" };
   const child = spawn(process.execPath, [path.join(ROOT, "collab.mjs"), "-w", ws, "--no-open", "--port", String(port), "--codex-sub-model", "x", "--claude-sub-model", "x", "測試停止"], { env, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
   let out = "";
   child.stdout.on("data", (d) => (out += d));
