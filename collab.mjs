@@ -1979,7 +1979,10 @@ function getShot(name) {
   }
 }
 
-function buildSummary() {
+// reuse：剛剛算過的總結（只拿資料夾變化那部分）。結案時寫交接文件已經掃過整個資料夾、比過差異，
+// 接著馬上產生報告，中間這個程式沒有動工作資料夾（只寫 .collab、收掉暫存區的分身），不用再掃一次；
+// 棒數、秒數、插話這些記憶體裡的數字照樣重算。
+function buildSummary(reuse = null) {
   const per = {};
   for (const name of ALL_AI) per[name] = { turns: 0, secs: 0 };
   for (const t of dashTurns) {
@@ -1988,11 +1991,15 @@ function buildSummary() {
     per[t.agent].secs += t.secs || 0;
   }
   // 整個任務（含接續的部分）從第一棒開始前到現在，資料夾的總變化
-  const first = journal.lastRun()?.events.find((e) => e.type === "turn_start" && e.snapshotFile);
-  const base = first ? journal.readSnapshot(first.snapshotFile) : null;
-  const after = snapshot(workspace, journal.blobDir);
-  const changes = base ? diffSnapshots(base, after) : { added: [], modified: [], deleted: [] };
-  const diffStats = base ? saveDiffs(`${runId}-summary.json`, base, after, changes) : null;
+  let changes, diffStats;
+  if (reuse) ({ changes, diffStats } = reuse);
+  else {
+    const first = journal.lastRun()?.events.find((e) => e.type === "turn_start" && e.snapshotFile);
+    const base = first ? journal.readSnapshot(first.snapshotFile) : null;
+    const after = snapshot(workspace, journal.blobDir);
+    changes = base ? diffSnapshots(base, after) : { added: [], modified: [], deleted: [] };
+    diffStats = base ? saveDiffs(`${runId}-summary.json`, base, after, changes) : null;
+  }
   const rounds = dashTurns.reduce((m, t) => Math.max(m, t.round || 0), 0);
   const notesUsed = notes.filter((x) => x.deliveredTo != null && !x.auto).length;
   return { per, rounds, maxRounds, turns: dashTurns.length, changes, diffStats, notesUsed, totalSecs: ALL_AI.reduce((a, n) => a + per[n].secs, 0) };
@@ -2351,12 +2358,12 @@ async function approvalGate(req, before) {
 }
 const fmtSecs = (s) => (uiLang === "en" ? (s >= 60 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${s} s`) : s >= 60 ? `${Math.floor(s / 60)} 分 ${s % 60} 秒` : `${s} 秒`);
 
-async function finish(finalStatus, message) {
+async function finish(finalStatus, message, { filesSummary = null } = {}) {
   clearInterval(stopWatcher);
   if (finalStatus === "stopped" || finalStatus === "failed") await killAllRunning().catch(() => {});
   if (finalStatus !== "stopped" && finalStatus !== "failed") releaseAll(runId); // 停止或失敗時留著，--resume 會重新分身
   status = finalStatus;
-  summary = buildSummary();
+  summary = buildSummary(filesSummary);
   journal.write({ type: "run_end", runId, status: finalStatus, summary });
   history = buildHistory();
   banner("結果");
@@ -2787,7 +2794,11 @@ async function closeProject(final, message) {
   releaseWorkers();
   journal.write({ type: "closed", runId, handoff: ".collab/HANDOFF.md" });
   console.log(c(DIM, `交接文件：${handoffFile}`));
-  await finish("closed", `${final ? "✔" : "△"} ${L("已結案。", "Closed. ")}${message}`);
+  // 資料夾變化沿用上面寫交接文件時算的（大資料夾可以省下 0.1～0.5 秒的掃描）。
+  // 例外：分身的暫存區被設在工作資料夾裡面（COLLAB_WORKER_DIR），剛剛收掉分身會動到資料夾，那就重掃
+  const rel = path.relative(workspace, workerRoot(runId));
+  const workersInside = !rel || (rel !== ".." && !rel.startsWith(".." + path.sep) && !path.isAbsolute(rel));
+  await finish("closed", `${final ? "✔" : "△"} ${L("已結案。", "Closed. ")}${message}`, { filesSummary: workersInside ? null : sum });
 }
 function workersText() {
   const t = [...dashTurns].reverse().find((x) => x.workers?.length);
