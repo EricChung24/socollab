@@ -93,6 +93,8 @@ const runCollab = (args, extraEnv = {}) => new Promise((resolve) => {
   child.on("close", (code) => { clearTimeout(timer); resolve({ code, out: o }); });
 });
 const ws = path.join(tmp, "ws");
+const codeTmp = () => readdirSync(os.tmpdir()).filter((f) => f.startsWith("socollab-code-"));
+const tmpBefore = new Set(codeTmp());
 const r1 = await runCollab(["--no-dashboard", "--auto-close", "-r", "1", "--agent", `Bot=node ${bot}`, "--agent", `FileBot=node ${bot} {prompt_file}`, "--lead", "Bot", "--coder", "filebot", "-w", ws, "寫一個 hello"]);
 const j = existsSync(path.join(ws, ".collab", "journal.jsonl")) ? readFileSync(path.join(ws, ".collab", "journal.jsonl"), "utf8") : "";
 ok(r1.code === 0 && /"approved":true|"status":"approved"/.test(j), `自訂 AI 擔任規劃審查和實作，跑到驗收通過（結束碼 ${r1.code}）`);
@@ -100,7 +102,7 @@ if (r1.code !== 0) console.log(r1.out.slice(-1500));
 ok(/"agent":"Bot"/.test(j) && /"agent":"FileBot"/.test(j), "收據簿記著是哪位自訂 AI 做的（名字照登記的寫法）");
 ok(r1.out.includes("（從檔案）"), "{prompt_file} 真的把工單交給它");
 ok(existsSync(path.join(ws, "hello.txt")), "自訂 AI 做出來的檔案留在工作資料夾");
-ok(!readdirSync(os.tmpdir()).some((f) => f.startsWith(`socollab-code-`) && f.includes(String(process.pid))), "暫存的工單檔用完就刪");
+ok(!codeTmp().some((f) => !tmpBefore.has(f)), "暫存的工單檔用完就刪");
 const r2 = await runCollab(["--no-dashboard", "--lead", "Nobody", "-w", path.join(tmp, "ws2"), "x"]);
 ok(r2.code === 2 && /agent add/.test(r2.out), "沒登記的名字會說怎麼登記");
 const r3 = await runCollab(["--no-dashboard", "--auto-close", "-r", "1", "--agent", "Ghost=this-command-does-not-exist-xyz", "--lead", "Ghost", "--coder", "Ghost", "-w", path.join(tmp, "ws3"), "x"]);

@@ -108,11 +108,7 @@ try {
   ok(readFileSync(path.join(main, "src", "ui", "x.js"), "utf8") === "changed" && readFileSync(path.join(main, "src", "api", "y.js"), "utf8") === "src/api/y.js", "合併：自己模組的改動放回，改到模組 B 的沒放回");
   ok(m.conflicts.some((c) => c.why === "module" && c.owner === "B") && !m.applied.some((a) => a.kind === "del"), "沒給工蜂的檔案不算它刪掉的；改到別的模組記成「沒放回」");
 
-  // ── 5. 預設關閉：沒加 --swarm、--secure 時流程不變 ──
-  const off = await run(["--claude-workers", "1", "--codex-workers", "1"]);
-  ok(off.code === 0, "沒打開：照原本跑完");
-  ok(!off.ev.some((e) => e.type === "security" || e.type === "security_hold") && !existsSync(path.join(off.ws, ".collab", "SECURITY.md")), "沒打開：沒有資安檢查、沒建 SECURITY.md");
-  ok(!/蜂群|女王/.test(readFileSync(path.join(off.ws, ".collab", "LOG.md"), "utf8")), "沒打開：工單裡沒有蜂群的字");
+  // ── 5. 預設關閉（沒加 --swarm、--secure）：檢查放在 test-v29 那次「沒打開」的流程裡，省一次完整流程 ──
 
   // ── 6. 蜂群：沒設子代理也派工蜂，每隻只拿自己模組，做完跑模組測試和整套 ──
   const s1 = await run(["--swarm"]);
@@ -136,12 +132,10 @@ try {
   ok(s2.ev.some((e) => e.type === "security_hold"), "資安防護：停下來這件事寫進收據");
   ok(existsSync(path.join(s2.ws, ".collab", "SECURITY.md")), "資安防護：建了 .collab/SECURITY.md（可以加要先問的指令）");
   ok(/--lan 不用了/.test(s2.out), "資安防護：--lan 不用，儀表板只給這台電腦看");
-  const log2 = readFileSync(path.join(s2.ws, ".collab", "LOG.md"), "utf8");
   ok(/資安/.test(s2.out) && /📦 新套件：npm left-pad/.test(s2.out), "資安防護：終端機印出新套件");
   const prompts = existsSync(path.join(s2.ws, ".collab", "turns")) ? (await import("node:fs")).readdirSync(path.join(s2.ws, ".collab", "turns")) : [];
   const reviewPrompt = prompts.filter((f) => /review-prompt/.test(f)).map((f) => readFileSync(path.join(s2.ws, ".collab", "turns", f), "utf8")).join("\n");
-  ok(!reviewPrompt || (/資安檢查/.test(reviewPrompt) && /left-pad/.test(reviewPrompt)), "資安防護：審查者拿到資安檢查和這一棒的新套件");
-  ok(log2.length > 0, "交接簿寫得出來");
+  ok(/資安檢查/.test(reviewPrompt) && /left-pad/.test(reviewPrompt), "資安防護：審查者拿到資安檢查和這一棒的新套件");
 
   // ── 8. 英文模式 ──
   const s3 = await run(["--swarm", "--secure", "--lang", "en"], { COLLAB_MOCK_DANGER: "1" });

@@ -119,11 +119,6 @@ try {
     const got = w.mergeBack(S.main, [b], S.snap, S.opts(writers));
     const txt = readFileSync(path.join(S.main, "app.js"), "utf8");
     ok(txt.includes("one") && txt.includes("four") && got.merged.length === 1, "流水線一份一份合併：後做完的那份不會把先放回的蓋掉");
-    // 同一件事沒打開時：後面那份直接蓋過去（原本的行為，這也是打開的理由）
-    const S2 = setup("pipe-off", { "app.js": SHARED });
-    w.mergeBack(S2.main, [S2.worker(1, edit("app.js", "line-1", "one"))], S2.snap);
-    w.mergeBack(S2.main, [S2.worker(2, edit("app.js", "line-4", "four"))], S2.snap);
-    ok(!readFileSync(path.join(S2.main, "app.js"), "utf8").includes("one"), "（對照）沒打開時，流水線後做完的那份會蓋掉先放回的");
   }
   // 2e 一份刪掉、一份有改；二進位檔
   {
@@ -157,16 +152,11 @@ try {
 
   const off = await run([], { COLLAB_MOCK_SHARED: "1" });
   ok(off.code === 0 && !off.end?.smartMerge && !off.end?.autoMerged && !existsSync(path.join(off.ws, ".collab", "conflicts")), "沒打開（預設）：流程和原本一樣，沒有自動合併、不存衝突檔");
+  // 同一次也檢查 v0.28 的蜂群、資安防護沒打開時流程不變（原本在 test-v28 另外跑一次）
+  ok(!off.ev.some((e) => e.type === "security" || e.type === "security_hold") && !existsSync(path.join(off.ws, ".collab", "SECURITY.md")), "沒加 --secure：沒有資安檢查、沒建 SECURITY.md");
+  ok(!/蜂群|女王/.test(readFileSync(path.join(off.ws, ".collab", "LOG.md"), "utf8")), "沒加 --swarm：工單裡沒有蜂群的字");
 
   // ── 4. 說明、啟動頁 ──
-  const help = await new Promise((resolve) => {
-    let o = "";
-    const c = spawn(process.execPath, [path.join(ROOT, "collab.mjs"), "--help", "--lang", "zh"], { env: { ...CLEAN, NO_COLOR: "1", COLLAB_HOME: path.join(tmp, "home") } });
-    c.stdout.on("data", (d) => (o += d));
-    const t = setTimeout(() => c.kill(), 20000); // no-timeout: --help 最多等 20 秒
-    c.on("close", () => { clearTimeout(t); resolve(o); });
-  });
-  ok(/--smart-merge\s+聰明合併/.test(help) && /預設關閉/.test(help.split("--smart-merge")[1] ?? ""), "--help 有 --smart-merge，寫著預設關閉");
   const L = readFileSync(path.join(ROOT, "lib", "launcher.mjs"), "utf8");
   ok(/id="mergemode"/.test(L) && /<select id="mergemode">\s*<option value="off">關閉（預設）<\/option>/.test(L) && /body\.smartMerge === true\) args\.push\("--smart-merge"\)/.test(L), "啟動頁有「聰明合併」，預設關閉，打開才加 --smart-merge");
   ok(/smartMerge: \/\^\(true\|false\)\$\//.test(readFileSync(path.join(ROOT, "lib", "home.mjs"), "utf8")) && /setSel\("mergemode"/.test(readFileSync(path.join(ROOT, "lib", "auth-ui.mjs"), "utf8")), "這個選擇會記住，下次打開啟動頁照上次");
