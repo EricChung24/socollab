@@ -40,7 +40,7 @@ async function fullRun(label, extra, wantAgents, opts = {}) {
   const code = await new Promise((resolve) => {
     const child = spawn(process.execPath, [path.join(ROOT, "collab.mjs"), "--mock", "--no-dashboard", "--auto-close", ...extra, "-w", ws, "做一個顯示今天日期的 hello 網頁"], {
       cwd: tmp,
-      env: { ...process.env, COLLAB_MOCK_DELAY: "30", COLLAB_WORKER_DIR: path.join(tmp, "workers"), NO_COLOR: "1" },
+      env: { ...process.env, COLLAB_MOCK_DELAY: "30", COLLAB_WORKER_DIR: path.join(tmp, "workers"), COLLAB_ACCOUNTS_DIR: path.join(tmp, "home", "accounts"), NO_COLOR: "1" },
       stdio: ["ignore", "pipe", "pipe"],
     });
     let out = "";
@@ -70,19 +70,22 @@ async function fullRun(label, extra, wantAgents, opts = {}) {
   rmSync(tmp, { recursive: true, force: true });
   return journal;
 }
-await fullRun("Claude＋Codex", ["--claude-workers", "2", "--codex-workers", "1"], ["Claude", "Codex"], { parts: 3 });
-await fullRun("只設 1 個子代理", ["--codex-workers", "1"], ["Codex"], { parts: 2, main: true });
-const gj = await fullRun("Gemini 規劃＋Codex 實作", ["--lead", "gemini", "--coder", "codex", "--gemini-workers", "2", "--codex-workers", "1"], ["Gemini", "Codex"]);
+// 四次完整流程各用自己的暫存資料夾、設定資料夾、不開儀表板，彼此碰不到，所以一起跑（每次照樣有 2 分鐘上限）
+const { makeTr } = await import("../lib/i18n.mjs");
+const [, , gj] = await Promise.all([
+  fullRun("Claude＋Codex", ["--claude-workers", "2", "--codex-workers", "1"], ["Claude", "Codex"], { parts: 3 }),
+  fullRun("只設 1 個子代理", ["--codex-workers", "1"], ["Codex"], { parts: 2, main: true }),
+  fullRun("Gemini 規劃＋Codex 實作", ["--lead", "gemini", "--coder", "codex", "--gemini-workers", "2", "--codex-workers", "1"], ["Gemini", "Codex"]),
+  fullRun("英文介面", ["--lang", "en", "--codex-workers", "2"], ["Codex"]),
+]);
 ok(gj.some((e) => e.type === "turn_start" && e.agent === "Gemini" && e.role === "plan") || gj.some((e) => e.agent === "Gemini" && e.role === "plan"), "Gemini 有接規劃那一棒");
 
 // 英文：對照表翻得出常見句子，英文模式也能跑完並產生 PDF
-const { makeTr } = await import("../lib/i18n.mjs");
 const tr = makeTr("en");
 ok(tr("緊急停止") === "Emergency stop", `英文：「緊急停止」→ ${tr("緊急停止")}`);
 ok(tr("第 3 頁／共 9 頁") === "Page 3 of 9", `英文：頁碼 → ${tr("第 3 頁／共 9 頁")}`);
 ok(tr("- [ ] A01 建立頁面") .startsWith("- [ ] A01"), "英文：任務清單的 - [ ] 和案號保持原樣");
 ok(makeTr("zh")("緊急停止") === "緊急停止", "中文模式不翻");
-await fullRun("英文介面", ["--lang", "en", "--codex-workers", "2"], ["Codex"]);
 
 console.log(failed ? `\n${failed} 項沒過` : "\n全部通過");
 process.exit(failed ? 1 : 0);

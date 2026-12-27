@@ -97,17 +97,7 @@ try {
     ok(r.code === 0, `直接做：換人後照樣跑完（結束碼 ${r.code}）`);
   }
 
-  // ── 3. 直接做 + --milestone-wait：驗收通過後才停下來等你（照原本的樣子） ──
-  {
-    const r = start("direct-wait", ["--milestone-wait"]);
-    await r.url();
-    const s = await r.waitFor((x) => x.status === "milestone" && x.milestone && !x.milestone.busy);
-    ok(s?.status === "milestone", "--milestone-wait：直接做也會停在階段成果等你");
-    const c = await r.post("/api/milestone", { action: "close" });
-    ok(c.ok === true, "--milestone-wait：按結案有回應");
-    await r.done;
-    ok(r.code === 0 && journal(r.ws).some((e) => e.type === "closed"), "--milestone-wait：按了結案才結束");
-  }
+  // ── 3. 直接做 + --milestone-wait：test-close 的「zh」那次就是這個流程（停在階段成果、按結案、結束），不再另外跑一次 ──
 
   // ── 4. PRD 開發（--prd）：先問、確認規格書才開工；做到一個段落停下來等你；工單沒有「直接做」那段 ──
   const prdWs = path.join(tmp, "prd");
@@ -155,11 +145,14 @@ try {
 
   // ── 6. 英文模式：直接做的工單、交接文件全是英文 ──
   {
-    const r = start("direct-en", [], { lang: "en" });
+    // 同一次也帶 Superpowers，檢查工單寫的出處是英文（原本在 test-v31 另外跑一次）
+    const r = start("direct-en", ["--skill-packs", "superpowers"], { lang: "en" });
     await r.url();
     await r.done;
     ok(r.code === 0, `English Direct run finished (exit ${r.code})`);
     const ps = prompts(r.ws);
+    const impl = ps.find((t) => t.includes("<<<skill verification-before-completion"));
+    ok(Boolean(impl) && impl.includes("(Built into SoCollab, from Superpowers · github.com/obra/superpowers · by Jesse Vincent (obra) · MIT; unmodified copy)") && impl.includes('This run is on the "Direct" line'), "English: the work ticket names the skill's source and the Direct rule in English");
     ok(ps.length >= 3 && ps.every((p) => p.includes(DIRECT_EN) && p.includes("Decided myself:")), "English: every work ticket carries the Direct rule");
     const ho = readFileSync(path.join(r.ws, ".collab", "HANDOFF.md"), "utf8");
     ok(/## Direct \(nothing stopped to ask you\)/.test(ho) && !/[\u4e00-\u9fff]/.test(ho.replace(/hello page/g, "")), "English: the handoff's Direct section is all English");
