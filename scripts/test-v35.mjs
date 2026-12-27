@@ -6,7 +6,7 @@
 //   node scripts/test-v35.mjs   （不連網路、不叫真的 AI）
 
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
@@ -253,6 +253,91 @@ const dashMod = await import("../lib/dashboard.mjs");
   ok(e.MY_TOKEN === "t", "14 COLLAB_PASS_ENV 列的名字照給");
   ok(aiEnv({ CLAUDE_CODE_USE_BEDROCK: "1", AWS_SECRET_ACCESS_KEY: "w" }).AWS_SECRET_ACCESS_KEY === "w", "14 用 Bedrock 時 AWS 的金鑰照給");
   ok(/env: plan\.env\(aiEnv\(env\)\)/.test(read("lib/agents.mjs")), "14 每一位 AI（含自訂的）都經過這一關");
+}
+
+// ── 啟動頁和健檢：查 AI 狀態改成同時查，結果順序不變；帳號狀態短暫快取，做了動作就重新查 ──
+{
+  const { spawn } = await import("node:child_process");
+  const isWin = process.platform === "win32";
+  const fdir = path.join(tmp, "fake-probe");
+  mkdirSync(fdir, { recursive: true });
+  const plog = path.join(fdir, "calls.log");
+  writeFileSync(plog, "");
+  // 假的 claude / codex / gemini：記下開始和結束時間，claude 故意比較慢（順序要照舊，不能誰先回答誰先印）
+  const fake = (me, ms) => `#!/usr/bin/env node
+import { appendFileSync } from "node:fs";
+const a = process.argv.slice(2).join(" ");
+const t0 = Date.now();
+setTimeout(() => {
+  appendFileSync(${JSON.stringify(plog)}, JSON.stringify({ me: ${JSON.stringify(me)}, a, t0, t1: Date.now() }) + "\\n");
+  if (a === "--version") console.log("9.9.9 (${me})");
+  else if (a.startsWith("auth status")) console.log('{"loggedIn":true,"authMethod":"claude.ai"}');
+  else if (a === "login status") console.log("Logged in using ChatGPT");
+  else { console.error("nope"); process.exit(2); }
+  process.exit(0);
+}, ${ms});
+`;
+  const bins = {};
+  for (const [me, ms] of [["claude", 700], ["codex", 300], ["gemini", 300]]) {
+    const f = path.join(fdir, me + "-fake.mjs");
+    writeFileSync(f, fake(me, ms));
+    if (isWin) {
+      bins[me] = path.join(fdir, me + "-fake.cmd");
+      writeFileSync(bins[me], `@ECHO off\r\nnode "%~dp0\\${me}-fake.mjs" %*\r\n`, "utf8");
+    } else {
+      bins[me] = f;
+      chmodSync(f, 0o755);
+    }
+  }
+  const calls = () => readFileSync(plog, "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l));
+  const overlapped = (list) => list.some((x) => list.some((y) => x !== y && x.t0 < y.t1 && y.t0 < x.t1));
+  const env = { ...process.env, NO_COLOR: "1", COLLAB_ACCOUNTS_DIR: path.join(tmp, "probe-settings", "accounts"), COLLAB_CLAUDE_BIN: bins.claude, COLLAB_CODEX_BIN: bins.codex, COLLAB_GEMINI_BIN: bins.gemini };
+
+  // 健檢：印出來的順序跟以前一樣（Claude 兩行在 Codex 前面），但 AI 們是同時查的
+  const dws = path.join(tmp, "probe-ws");
+  mkdirSync(dws, { recursive: true });
+  const d = spawnSync(process.execPath, [path.join(ROOT, "collab.mjs"), "doctor", "-w", dws, "--port", "7819", "--lang", "zh"], { env, encoding: "utf8", timeout: 60000 });
+  const lines = (d.stdout ?? "").split("\n");
+  const at = (re) => lines.findIndex((l) => re.test(l));
+  const order = [/Claude Code 9\.9\.9/, /Claude Code 已登入/, /Codex 9\.9\.9/, /Codex 已登入/, /Gemini CLI 9\.9\.9/, /git version/].map(at);
+  ok(order.every((i, k) => i >= 0 && (k === 0 || i > order[k - 1])), "健檢：同時查 AI，印出來的順序照舊（" + order.join(",") + "）");
+  ok(overlapped(calls()), "健檢：claude、codex、gemini 是同時查的，不是一個等一個");
+
+  // 啟動頁的 /api/accounts
+  writeFileSync(plog, "");
+  const ui = spawn(process.execPath, [path.join(ROOT, "collab.mjs"), "ui", "--no-open", "--port", "0"], { cwd: tmp, env, stdio: ["ignore", "pipe", "pipe"] });
+  let uout = "";
+  ui.stdout.on("data", (b) => (uout += b));
+  let url = null;
+  for (let i = 0; i < 75 && !url; i++) {
+    await new Promise((r) => setTimeout(r, 200));
+    url = /http:\/\/127\.0\.0\.1:\d+\/\?t=[0-9a-f]+/.exec(uout)?.[0] ?? null;
+  }
+  ok(!!url, "啟動頁開起來了（假的 AI）");
+  if (url) {
+    const base = url.split("/?")[0], q = "?t=" + url.split("t=")[1];
+    const get = async (p, extra = "") => JSON.parse((await req(base + p + q + extra)).text);
+    const a1 = await get("/api/accounts");
+    const n1 = calls().length;
+    ok(a1.claude?.list?.[0]?.loggedIn && a1.codex?.list?.[0]?.loggedIn && Object.keys(a1).join(",") === "root,platform,term,claude,codex,gemini", "帳號狀態：三位都查到，欄位順序照舊");
+    ok(overlapped(calls()), "帳號狀態：三位 AI 同時查");
+    const a2 = await get("/api/accounts");
+    ok(calls().length === n1 && JSON.stringify(a2) === JSON.stringify(a1), "帳號狀態：30 秒內再查一次用剛剛的結果（沒有再叫 AI）");
+    const r = await req(base + "/api/account" + q, { method: "POST", body: { action: "add", agent: "claude", name: "work" } });
+    const a3 = await get("/api/accounts");
+    ok(r.status === 200 && calls().length > n1 && a3.claude.active === "work" && a3.claude.list.map((x) => x.name).join(",") === "default,work", "帳號狀態：新增、切換帳號後重新查，不會看到舊的");
+    const n3 = calls().length;
+    await get("/api/accounts", "&agent=claude&name=work");
+    ok(calls().length === n3 + 1, "帳號狀態：只查一個帳號（登入時每 3 秒問一次）一律重新查");
+    const n4 = calls().length;
+    await get("/api/accounts");
+    ok(calls().length > n4, "帳號狀態：只查一個帳號之後，全部的也重新查");
+    mkdirSync(path.join(tmp, "probe-settings", "accounts", "codex", "other"), { recursive: true }); // 像在別的視窗跑了 account add
+    const n5 = calls().length;
+    const a6 = await get("/api/accounts");
+    ok(calls().length > n5 && a6.codex.list.map((x) => x.name).join(",") === "default,other", "帳號狀態：別的視窗新增了帳號，也會重新查");
+  }
+  ui.kill();
 }
 
 ok(/^0\.(3[5-9]|[4-9]\d)\./.test(JSON.parse(read("package.json")).version), "版本是 0.35.0 以後");
