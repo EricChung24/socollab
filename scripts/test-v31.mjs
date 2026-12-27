@@ -166,15 +166,7 @@ try {
     ok(Boolean(g) && g.t.includes("<<<skill grill-me") && !g.t.includes("不要停下來問使用者"), "PRD 開發：標了 grill-me 的任務拿到 grilling 全文，沒有「不要問」那段");
   }
 
-  // ── 6. 英文模式：工單的出處、直接做那段都是英文 ──
-  {
-    const r = start("direct-en", ["--skill-packs", "superpowers"], { lang: "en" });
-    await r.url();
-    await r.done;
-    ok(r.code === 0, `English: Direct run with Superpowers finished (exit ${r.code})`);
-    const impl = turnFiles(r.ws).find((x) => x.t.includes("<<<skill verification-before-completion"));
-    ok(Boolean(impl) && impl.t.includes("(Built into SoCollab, from Superpowers · github.com/obra/superpowers · by Jesse Vincent (obra) · MIT; unmodified copy)") && impl.t.includes('This run is on the "Direct" line'), "English: the work ticket names the source and the Direct rule in English");
-  }
+  // ── 6. 英文模式：工單的出處、直接做那段都是英文 → 放在 test-v30 英文「直接做」那次一起檢查（加 --skill-packs superpowers），省一次完整流程 ──
 
   // ── 7. 啟動頁、指令、英文字 ──
   {

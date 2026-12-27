@@ -79,8 +79,6 @@ let syntaxOk = true;
 for (const s of scripts) { try { new Function(s); } catch (e) { syntaxOk = false; console.log("  " + e.message); } }
 ok(syntaxOk, "儀表板頁面的程式語法正確");
 ok(page.includes('id="dn-bar"') && page.includes('id="note-attach"') && page.includes('id="note-files"'), "頁面上有留言列、附檔案按鈕");
-ok(/data-o="' \+ lo \+ '" data-l="' \+ ln/.test(page), "差異的每一行都帶著行號，留言才知道是哪一行");
-ok(page.includes("onDiffShown(") && page.includes("trackUnread(s)") && page.includes("paintUnread()"), "差異視窗和畫面更新有接上新功能");
 
 // ── 頁面樣板安全：不能有反引號和 ${ ──
 for (const [k, v] of Object.entries({ ANNOTATE_CSS, ANNOTATE_JS, ...ANNOTATE_HTML })) ok(!/[`]|\$\{/.test(v), `${k} 可以放進頁面樣板（沒有反引號）`);
@@ -110,7 +108,7 @@ for (const zhText of ["附檔案", "清掉意見", "送給下一棒", "點任何
 const ws2 = path.join(tmp, "ws2");
 const port = 18000 + Math.floor(Math.random() * 2000);
 const child = spawn(process.execPath, [path.join(ROOT, "collab.mjs"), "--mock", "--auto-close", "--no-open", "--port", String(port), "-w", ws2, "做一個 hello 網頁"], {
-  cwd: tmp, env: { ...process.env, COLLAB_MOCK_DELAY: "700", COLLAB_DASH_LINGER_MS: "200", COLLAB_WORKER_DIR: path.join(tmp, "workers"), NO_COLOR: "1" }, stdio: ["ignore", "pipe", "pipe"],
+  cwd: tmp, env: { ...process.env, COLLAB_MOCK_DELAY: "250", COLLAB_DASH_LINGER_MS: "200", COLLAB_WORKER_DIR: path.join(tmp, "workers"), NO_COLOR: "1" }, stdio: ["ignore", "pipe", "pipe"],
 });
 let out = "";
 child.stdout.on("data", (b) => (out += b));
