@@ -553,7 +553,6 @@ const opts = {
   claudeModel: v["claude-model"],
   codexModel: v["codex-model"],
   geminiModel: v["gemini-model"],
-  allowShell: v["allow-shell"],
   perm: v.perm ?? (v["allow-shell"] ? "workspace" : "full"),
   timeoutMs: timeoutMin * 60_000,
   // 資安防護：Claude 先擋掉危險指令；Codex 實作時改用「只能寫工作資料夾」的沙盒
