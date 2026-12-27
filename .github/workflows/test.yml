@@ -57,7 +57,7 @@ jobs:
         run: node scripts/test-english.mjs
 
   browser:
-    name: click every button · ${{ matrix.os }} · Node ${{ matrix.node }}
+    name: click every button (${{ matrix.lang }}) · ${{ matrix.os }} · Node ${{ matrix.node }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
@@ -65,9 +65,14 @@ jobs:
       matrix:
         os: [windows-latest, macos-latest, ubuntu-latest]
         node: [20]
+        lang: [zh, en] # 中文、英文兩輪分開同時跑，每一輪還是把每個按鈕都按一次
         include:
           - os: ubuntu-latest
             node: 22
+            lang: zh
+          - os: ubuntu-latest
+            node: 22
+            lang: en
     env:
       NO_COLOR: "1"
       CI: "1"
@@ -90,10 +95,11 @@ jobs:
         run: node scripts/test-browser.mjs
         env:
           COLLAB_REQUIRE_BROWSER: "1"
+          COLLAB_BROWSER_LANGS: ${{ matrix.lang }}
       - name: Keep screenshots when something fails
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: screenshots-${{ matrix.os }}-node${{ matrix.node }}
+          name: screenshots-${{ matrix.os }}-node${{ matrix.node }}-${{ matrix.lang }}
           path: test-artifacts/
           if-no-files-found: ignore
