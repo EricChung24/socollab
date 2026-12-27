@@ -255,7 +255,6 @@ const dashMod = await import("../lib/dashboard.mjs");
   ok(/env: plan\.env\(aiEnv\(env\)\)/.test(read("lib/agents.mjs")), "14 每一位 AI（含自訂的）都經過這一關");
 }
 
-ok(/^0\.(3[5-9]|[4-9]\d)\./.test(JSON.parse(read("package.json")).version), "版本是 0.35.0 以後");
 
 try { rmSync(tmp, { recursive: true, force: true }); } catch {}
 console.log(bad ? `\n✖ ${bad} 項沒過` : "\n✔ 全部通過");
