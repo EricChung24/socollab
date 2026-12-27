@@ -22,7 +22,7 @@ async function startRun(name, extra = [], { files = 0, closeLinger = "0", lang =
   mkdirSync(ws, { recursive: true });
   const port = 20000 + Math.floor(Math.random() * 20000);
   const child = spawn(process.execPath, [path.join(ROOT, "collab.mjs"), "--mock", "--no-open", "--lang", lang, "--port", String(port), "--milestone-wait", ...extra, "-w", ws, "hello page"], {
-    env: { ...CLEAN, COLLAB_MOCK_BULK: String(files), COLLAB_MOCK_DELAY: "20", NO_COLOR: "1", COLLAB_DASH_LINGER_MS: "300", COLLAB_CLOSE_LINGER_MS: closeLinger, COLLAB_ACCOUNTS_DIR: path.join(tmp, "home", "accounts") },
+    env: { ...CLEAN, COLLAB_MOCK_BULK: String(files), COLLAB_MOCK_DELAY: "20", NO_COLOR: "1", COLLAB_DASH_LINGER_MS: "300", COLLAB_CLOSE_LINGER_MS: closeLinger, COLLAB_PDF_GRACE_MS: "2000", COLLAB_ACCOUNTS_DIR: path.join(tmp, "home", "accounts") },
     stdio: ["ignore", "pipe", "pipe"],
   });
   const run = { ws, child, out: "", exit: undefined };
@@ -95,8 +95,9 @@ try {
     const noTok = await fetch(`${run.base}/api/report.pdf?inline=1`, { signal: AbortSignal.timeout(5000) }).then((x) => x.status).catch(() => "closed");
     ok(noTok === 403 || noTok === 401, `沒有通行碼拿不到 PDF（${noTok}）`);
     const t0 = Date.now();
+    // 測試把「拿到 PDF 後再開 10 秒」縮成 2 秒（COLLAB_PDF_GRACE_MS），還是遠早於 20 秒的上限
     while (run.exit === undefined && Date.now() - t0 < 16000) await sleep(100);
-    ok(run.exit === 0 && Date.now() - t0 < 14000, `頁面拿到 PDF 以後 10 秒，程式自己結束（不用等滿；${((Date.now() - t0) / 1000).toFixed(1)} 秒）`);
+    ok(run.exit === 0 && Date.now() - t0 < 8000, `頁面拿到 PDF 以後過一下子，程式自己結束（不用等滿 20 秒；${((Date.now() - t0) / 1000).toFixed(1)} 秒）`);
   }
 
   // ── 3. 幾千個檔案（像虛擬環境）也不會卡住 ──
