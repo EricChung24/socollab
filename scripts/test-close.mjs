@@ -118,6 +118,20 @@ try {
   ok(/PDF 沒有做成：/.test(src) && /function msLost/.test(src), "PDF 沒做成、連線斷了：都會寫出原因");
   const ng = await import("../lib/netguard.mjs");
   ok(/AbortController/.test(ng.FETCH_GUARD_JS) && ng.FETCH_TIMEOUT_MS <= 60000, "網頁上每個請求都有時間上限，不會無聲一直等");
+
+  // ── 5. PDF 需求追溯表：哪一棒提到哪個案號（A1 不算 A10、xA02 不算 A02、A10b 算 A10；怪格式的案號照舊比對） ──
+  {
+    const { buildReportPdf } = await import("../lib/report-pdf.mjs");
+    const code = (n, text, workers) => ({ n, agent: "Claude", role: "code", status: "ok", secs: 1, text, workers });
+    const turns = [code(1, "\n\n完成 A01 和 A10b"), code(2, "xA02 不算；修好 A1。"), code(3, "（B12）"), code(4, "分工", [{ title: "做 A03", ids: [] }]), code(5, "X-1 完成")];
+    const want = { A1: "#2", A01: "#1", A02: "—", A10: "#1", B12: "#3", A03: "#4", B1: "—", "X.1": "#5" };
+    const tasks = Object.keys(want).map((id) => ({ id, text: `需求 ${id}`, done: false }));
+    const texts = [];
+    const r = buildReportPdf({ runId: "t", goal: "追溯", lang: "zh", exportedAt: 0, turns, tasks, summary: {} }, { onText: (t) => texts.push(t) });
+    const cell = (id) => { const i = texts.findLastIndex((t, k) => t === id && texts[k + 1] === `需求 ${id}`); return i < 0 ? null : texts[i + 2]; };
+    const got = Object.fromEntries(Object.keys(want).map((id) => [id, cell(id)]));
+    ok(r.ok && JSON.stringify(got) === JSON.stringify(want), `PDF 需求追溯表：案號對到正確的棒次（${JSON.stringify(got)}）`);
+  }
 } catch (e) {
   ok(false, "測試出錯：" + (e?.stack ?? e));
 } finally {
