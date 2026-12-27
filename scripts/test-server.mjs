@@ -7,7 +7,9 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
+import zlib from "node:zlib";
 import { startDashboard } from "../lib/dashboard.mjs";
+import { pickEncoding } from "../lib/httpzip.mjs";
 
 // 設定檔（語言、音效）寫到暫存資料夾，不動你自己的設定
 const tmpSet = mkdtempSync(path.join(os.tmpdir(), "socollab-srv-"));
@@ -73,6 +75,41 @@ ok((await req("POST", `/api/sound?${t}`, { body: JSON.stringify({ on: "yes", vol
 const snd = await req("POST", `/api/sound?${t}`, { body: JSON.stringify({ on: false, vol: 0.35 }) });
 ok(snd.code === 200 && JSON.parse(readFileSync(path.join(tmpSet, "settings.json"), "utf8")).sound.vol === 0.35, "音效開關和音量存進 settings.json");
 ok(/window\.__SOUND__=\{"on":false,"vol":0\.35\}/.test((await req("GET", `/?${t}`)).data), "下次打開頁面就用存好的音效設定");
+
+// 頁面壓縮：瀏覽器看得懂才壓，解開後和沒壓的一模一樣；安全標頭不變；設定改了就是新的頁面
+{
+  const raw = (ae) => new Promise((resolve) => {
+    http.get({ host: "127.0.0.1", port, path: `/?${t}`, headers: { host: `127.0.0.1:${port}`, ...(ae ? { "accept-encoding": ae } : {}) } }, (res) => {
+      const ch = [];
+      res.on("data", (d) => ch.push(d));
+      res.on("end", () => {
+        const b = Buffer.concat(ch);
+        const ce = res.headers["content-encoding"];
+        resolve({ h: res.headers, wire: b.length, body: (ce === "gzip" ? zlib.gunzipSync(b) : ce === "br" ? zlib.brotliDecompressSync(b) : b).toString("utf8") });
+      });
+    });
+  });
+  ok(pickEncoding("gzip, deflate, br") === "br" && pickEncoding("gzip, deflate") === "gzip" && pickEncoding("br;q=0, gzip") === "gzip" && pickEncoding("gzip;q=0") === null && pickEncoding("") === null && pickEncoding("*") === null, "Accept-Encoding：br 優先、q=0 不要、沒寫就不壓");
+  const id = await raw(null);
+  const gz = await raw("gzip, deflate");
+  const br = await raw("gzip, deflate, br");
+  ok(!id.h["content-encoding"] && gz.h["content-encoding"] === "gzip" && br.h["content-encoding"] === "br", "看得懂 gzip／br 才壓，看不懂照原樣送");
+  ok(gz.body === id.body && br.body === id.body, "壓縮版解開後和原樣的頁面一模一樣");
+  ok(gz.wire < id.wire / 2 && Number(gz.h["content-length"]) === gz.wire, "壓縮後小一半以上、content-length 對");
+  ok(gz.h["cache-control"] === "no-store" && gz.h["content-security-policy"] === id.h["content-security-policy"] && gz.h["x-frame-options"] === "DENY" && /accept-encoding/i.test(gz.h.vary), "壓縮版的安全標頭（no-store、CSP、不准嵌入）一樣，多了 vary");
+  await req("POST", `/api/sound?${t}`, { body: JSON.stringify({ on: true, vol: 0.6 }) });
+  state.lang = "en";
+  const gz2 = await raw("gzip");
+  ok(/window\.__SOUND__=\{"on":true,"vol":0\.6\}/.test(gz2.body) && /window\.__LANG__="en"/.test(gz2.body) && gz2.body === (await raw(null)).body, "改了音效、語言之後，壓縮版也是新的頁面");
+  state.lang = "zh";
+  // 瀏覽器在壓好之前就關掉連線：伺服器不能掛
+  await Promise.all(Array.from({ length: 20 }, () => new Promise((resolve) => {
+    const r = http.get({ host: "127.0.0.1", port, path: `/?${t}`, headers: { host: `127.0.0.1:${port}`, "accept-encoding": "br" } }, () => {});
+    r.on("error", () => resolve());
+    setImmediate(() => { r.destroy(); resolve(); });
+  })));
+  ok((await raw("gzip")).body === (await raw(null)).body, "連線中途斷掉之後，伺服器還活著、頁面還是對的");
+}
 
 // 即時推送：一連上就拿到目前狀態；有新的一行時，不用等一秒就推過來
 {
