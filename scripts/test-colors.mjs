@@ -62,7 +62,7 @@ const page = (f) => readFileSync(path.join(ROOT, "lib", f), "utf8");
 for (const f of ["dashboard.mjs", "launcher.mjs", "landing.mjs"]) {
   const s = page(f);
   // v0.32 起：色票是原本樣式（@layer socollab）的最後一段，後面接元件樣式和「元件色票接到 SoCollab 色票」那一段
-  ok(/\$\{TOKENS_CSS\}\s*\$\{UI_LAYER_CLOSE\}<\/style>/.test(s) && /\$\{THEME_BOOT_JS\}/.test(s) && /\$\{THEME_TOGGLE_JS\}/.test(s) && /data-theme-toggle/.test(s), `${f}：色票放在樣式最後面、有主題切換按鈕`);
+  ok(/\$\{TOKENS_CSS\}\s*\$\{UI_LAYER_CLOSE\}(\$\{[A-Z]+_LAYOUT_CSS\})?<\/style>/.test(s) && /\$\{THEME_BOOT_JS\}/.test(s) && /\$\{THEME_TOGGLE_JS\}/.test(s) && /data-theme-toggle/.test(s), `${f}：色票放在樣式最後面、有主題切換按鈕`);
 }
 {
   // v0.32 起按鈕由元件樣式畫（third_party/master-ui）：主要＝btn-brand（主色實心）、次要＝btn、幽靈＝btn-quiet

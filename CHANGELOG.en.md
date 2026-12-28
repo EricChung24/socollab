@@ -4,6 +4,19 @@
 
 What changed in each SoCollab version, newest first. For installing and using it, see the [README](README.en.md).
 
+## v0.37.0
+
+Layout clean-up: only spacing, alignment, hierarchy and grouping changed. Colors, logo, pixel characters, frosted glass and motion stay as they were.
+
+- **Launcher menus line up**: every field is now "title → menu → explanation". The explanation sits under the menu in the body font (it used to be a whole paragraph in monospace), so menus side by side sit on the same line instead of being pushed up and down by explanations of different lengths.
+- **No big empty patches on the launcher**: the three sub-agent cards share a full row evenly, and the "Sign in / Sign out" row of all three account cards sits at the bottom, so the cards line up.
+- **Tidier dashboard header**: the status pills (milestone, Direct) sit in one row, level with the SoCollab name.
+- **Easier-to-scan PM summary**: headings now sit closer to their own text than to the section above (it used to be the other way round), and lines don't run too long.
+- **Lists in PM chat look normal again**: list items inside a message also got the chat-bubble padding, so they were spread far apart. Now only the message itself is a bubble.
+- **Dashboard on phones**: the round gauge sits centered on top and the two AIs sit side by side below, instead of one card per row with the gauge stuck on the left.
+- **Intro page**: the feature grid no longer leaves holes, and the opt-in options have their own group with a heading and one line of explanation, so the cards no longer each repeat "off by default".
+- New `scripts/test-v37.mjs`; the browser test also checks four widths (375, 768, 1024, 1440) for no sideways scrolling, plus menu alignment, account card alignment and the two AIs side by side on phones.
+
 ## v0.36.0
 
 Security fixes: the 2 medium-risk security issues found along the way in the December 27 code audit are fixed.

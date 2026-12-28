@@ -1338,6 +1338,28 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     :root, :root[data-x] { --glass-fill: 100%; --glass-fill-low: 100%; --glass-float: 100%; --glass-glow-1: none; --glass-glow-2: none; --glass-glow-3: none; }
     :is(.panel, .card, .hud-cell, .agent, .pmwrap > section, .nowbar, .line, details.turn), :is(.morepanel, .dock, .modal-in, .stopbar, .toast) { --glass-fill: 100% !important; --glass-fill-low: 100% !important; --glass-float: 100% !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
   }
+
+  /* ── 排版（lib/layout.mjs）：啟動頁 ── */
+  /* 1. 欄位：標題 → 控制項 → 說明。標題那一層拆開（display: contents），說明排到最後 */
+  .field > span:first-child:not(.sel), .field > label:first-child { display: contents; }
+  .field > span:first-child > .hint, .field > label:first-child > .hint { display: block; margin: -2px 0 2px; }
+  /* 兩欄、三欄並排的欄位：說明排到控制項下面，選單才會在同一條線上 */
+  :is(.grid2, .grid3) > .field > span:first-child > .hint, :is(.grid2, .grid3) > .field > label:first-child > .hint { order: 9; margin: 2px 0 0; }
+  .field .hint, p.hint { font-family: var(--font-sans); font-size: var(--fs-sm, 13px); font-weight: 400; line-height: 1.55; letter-spacing: 0; color: var(--fg-2); max-width: 72ch; text-wrap: pretty; }
+  .field .hint:empty { display: none; }
+  /* 欄位之間：同一排的欄位從頂端對齊；欄與欄之間多留一點，排與排之間更多 */
+  .grid2, .grid3 { align-items: start; column-gap: 20px; row-gap: 22px; }
+  /* 標題：一行、不換行時不被說明擠到 */
+  
+  /* 帳號底下的說明、進階設定的摘要也用內文字體 */
+  details.more.adv > summary .hint { font-family: var(--font-sans); }
+  /* 2. 子代理：有幾位 AI 就分幾格，平均分滿一整排 */
+  .pool { display: flex; flex-wrap: wrap; }
+  .pool > .pod { flex: 1 1 190px; min-width: 0; }
+  .pool > .pool-sum { flex: 1 1 100%; }
+  /* 3. 帳號卡：同一排一樣高，「登入／登出」貼在底部 */
+  .accts { align-items: stretch; }
+  .acc > .auth { margin-top: auto; }
 </style>
 </head>
 <body class="intro">

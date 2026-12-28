@@ -66,7 +66,7 @@ ok(UI_LAYER_OPEN.startsWith("@layer socollab, theme, base, defaults, components,
 // ── 5. 三個頁面都載入 ──
 for (const [name, file] of [["啟動頁", "lib/launcher.mjs"], ["儀表板", "lib/dashboard.mjs"], ["介紹頁", "lib/landing.mjs"]]) {
   const src = read(file);
-  ok(src.includes("<style>${UI_LAYER_OPEN}") && src.includes("${UI_LAYER_CLOSE}</style>"), `${name}的樣式包進 @layer socollab，後面接元件樣式`);
+  ok(src.includes("<style>${UI_LAYER_OPEN}") && /\$\{UI_LAYER_CLOSE\}(\$\{[A-Z]+_LAYOUT_CSS\})?<\/style>/.test(src), `${name}的樣式包進 @layer socollab，後面接元件樣式`);
 }
 const { landingHtml } = await import("../lib/landing.mjs");
 const html = landingHtml("zh", JSON.parse(read("package.json")).version);
