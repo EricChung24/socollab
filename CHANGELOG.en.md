@@ -4,6 +4,14 @@
 
 What changed in each SoCollab version, newest first. For installing and using it, see the [README](README.en.md).
 
+## v0.36.0
+
+Security fixes: the 2 medium-risk security issues found along the way in the December 27 code audit are fixed.
+
+- **A tampered journal can't make SoCollab read files outside the project**: the file names `.collab/journal.jsonl` records for a turn's text, its ticket and its snapshot could be changed to something like `../../.ssh/id_rsa`, and `--resume` would then read that outside file, show it on the dashboard and in the offline report and PDF, and hand it to the next AI. File names must now be plain names, and bad ones are dropped when the journal is read. Files, folders, or the whole `.collab`, that are shortcuts (symlinks) pointing outside are never read, and when a file to be written turns out to be a shortcut, the shortcut is removed first, so nothing outside gets overwritten. Continuing a project someone gave you is safe.
+- **With restricted permissions, SoCollab doesn't run tests for the AI outside its sandbox**: with "edit files + run commands", SoCollab used to check only whether the command text in `package.json` had changed. But if the AI changed test files, configs or the code under test, or the command was pytest, go or cargo, SoCollab still ran it outside the AI's sandbox. Now it never runs them for the AI under this permission; the handoff log and dashboard say "tests not run" and why, and the reviewer is told. The AI can run them within its own permissions. **If you trust the project and want SoCollab to run them as before**, add `--trust-tests` (off by default); the v0.35 checks (chaining characters, scripts changed during this task) still apply then. With full permissions nothing changes.
+- New `scripts/test-v36.mjs`: both fixes are checked with a real fake-AI run (resuming from a tampered journal, the outside file's content appears in no report or ticket; with restricted permissions the workspace's test file isn't run, and with `--trust-tests` it is).
+
 ## v0.35.0
 
 Security fixes: all 14 issues from the December 24 security scan are fixed (1 high, 5 medium, 8 low).

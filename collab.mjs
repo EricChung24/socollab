@@ -108,6 +108,7 @@ const HELP = `
   --swarm                    蜂群模式：女王照模組派工蜂，每隻只拿自己模組的檔案，做完跑自己的測試和整套回歸（預設關閉）
   --secure                   資安防護：危險指令先停下來問你、拿掉指向專案外面的捷徑、送給 AI 前遮掉金鑰、標出新套件、審查加資安檢查（預設關閉）
     --no-tests               品質守門打開時，不自動跑測試；--test-timeout 300 每個測試最多幾秒
+    --trust-tests            權限是 workspace 時，也讓 SoCollab 在 AI 的沙盒外跑測試（預設關：限制權限下不替 AI 跑它改過的程式；信任這個專案才開）
   --skills                   打開「AI 自己挑 skill」（預設關閉，流程和原本一樣；啟動頁也有這個開關）
   --skill-packs <名單>        用內建的 skill 包（會一起打開 --skills）：grill-me、superpowers、ecc，用逗號分開，all 是三個都用
                              出處：Grill Me＝mattpocock/skills（Matt Pocock）、Superpowers＝obra/superpowers（Jesse Vincent）、
@@ -220,6 +221,7 @@ Options:
   --swarm                    Swarm mode: the queen sends workers by module; each gets only its module's files, then its own tests and the full regression run (off by default)
   --secure                   Security mode: dangerous commands stop and ask you, links pointing outside the project are removed, keys are hidden before tickets go out, new packages are flagged, the review adds a security check (off by default)
     --no-tests               With the guard on, don't run tests automatically; --test-timeout 300 caps each test in seconds
+    --trust-tests            With --perm workspace, still let SoCollab run tests outside the AI's sandbox (off by default: under restricted permissions it doesn't run code the AI changed; turn on only for projects you trust)
   --skills                   Turn on "AIs pick their own skills" (off by default, so the flow stays as before; also a switch on the launcher)
   --skill-packs <list>       Use built-in skill packs (also turns on --skills): grill-me, superpowers, ecc, comma-separated; all = all three
                              Sources: Grill Me = mattpocock/skills (Matt Pocock), Superpowers = obra/superpowers (Jesse Vincent),
@@ -329,6 +331,7 @@ try {
       "no-dashboard": { type: "boolean", default: false },
       "no-versions": { type: "boolean", default: false },
       "no-tests": { type: "boolean", default: false },
+      "trust-tests": { type: "boolean", default: false },
       "test-timeout": { type: "string", default: "300" },
       "no-open": { type: "boolean", default: false },
       "new-token": { type: "boolean", default: false },
@@ -562,7 +565,7 @@ const opts = {
 // 限制權限時，任務開始那一刻的 package.json scripts：之後被改過的測試 script 不替 AI 跑（v0.35 資安）
 const testBaseline = opts.perm === "full" ? null : readScripts(workspace);
 /** 測試指令能不能跑：可以回 ""，不行回原因（目前的語言） */
-const testHeld = (cmd) => { const why = testGate(cmd, { perm: opts.perm, ws: workspace, baseline: testBaseline }); return why ? (uiLang === "en" ? why.en : why.zh) : ""; };
+const testHeld = (cmd) => { const why = testGate(cmd, { perm: opts.perm, ws: workspace, baseline: testBaseline, trust: Boolean(v["trust-tests"]) }); return why ? (uiLang === "en" ? why.en : why.zh) : ""; };
 // ── 登入方式：預設用你登入的方案帳號；API key 模式要你自己打開（按用量計費） ──
 // 金鑰從系統保險箱拿出來，只放進 AI 子程序的環境變數；日誌、畫面、報告看到的都會換成「…末四碼」
 const authModes = readAuth();
