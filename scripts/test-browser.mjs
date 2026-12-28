@@ -162,6 +162,83 @@ async function checkNarrow(url, label) {
   await ctx.close();
 }
 
+/** v0.37 排版：照幾個固定寬度量版面（手機、平板、筆電、桌機），不能左右滑；並排的東西要對齊 */
+const WIDTHS = [375, 768, 1024, 1440];
+async function noSideScroll(url, label, ready) {
+  for (const w of WIDTHS) {
+    const ctx = await browser.newContext({ viewport: { width: w, height: 900 } });
+    const page = await ctx.newPage();
+    await page.goto(url, { waitUntil: "domcontentloaded" });
+    if (ready) await page.waitForSelector(ready, { timeout: 15000 }).catch(() => {});
+    await sleep(900);
+    const x = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth).catch(() => 99);
+    ok(x <= 1, `${label}：${w}px 寬整頁不會左右滑（多出 ${x}px）`);
+    await ctx.close();
+  }
+}
+
+async function checkLauncherLayout(url, label) {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const page = await ctx.newPage();
+  await page.goto(url, { waitUntil: "domcontentloaded" });
+  await page.waitForSelector("#start", { timeout: 15000 });
+  await sleep(900);
+  const r = await page.evaluate(() => {
+    const top = (el) => Math.round(el.getBoundingClientRect().top);
+    // 兩欄並排的欄位：同一排的下拉選單在同一條線上
+    const rows = new Map();
+    [...document.querySelectorAll(".grid2, .grid3")].forEach((g, gi) => {
+      for (const f of g.querySelectorAll(":scope > .field")) {
+        if (!f.offsetWidth || f.closest("details:not([open])")) continue;
+        // 標題後面的第一個控制項（選單、輸入框）
+        const sel = [...f.children].slice(1).find((c) => c.offsetWidth && !c.classList.contains("hint"));
+        if (!sel) continue;
+        const key = gi + "|" + top(f);
+        if (!rows.has(key)) rows.set(key, []);
+        rows.get(key).push(top(sel));
+      }
+    });
+    const misaligned = [...rows.values()].filter((t) => t.length > 1 && Math.max(...t) - Math.min(...t) > 2).length;
+    const paired = [...rows.values()].filter((t) => t.length > 1).length;
+    // 說明在選單下面
+    const hintBelow = [...document.querySelectorAll(".grid2 > .field .hint, .grid3 > .field .hint")].filter((h) => h.offsetWidth && h.textContent.trim()).every((h) => { const s = h.closest(".field").querySelector(":scope > .sel"); return !s || !s.offsetWidth || h.getBoundingClientRect().top >= s.getBoundingClientRect().bottom - 1; });
+    // 帳號卡：「登入」那一排在同一高度
+    const auths = [...document.querySelectorAll(".acc")].filter((a) => a.offsetWidth).map((a) => a.querySelector(":scope > .row")).filter(Boolean).map(top);
+    // 子代理：分身卡分滿一整排
+    const pool = document.querySelector("#pool"), pods = [...pool.querySelectorAll(":scope > .pod")].filter((p) => p.offsetWidth);
+    const used = pods.reduce((n, p) => n + p.getBoundingClientRect().width, 0) / pool.getBoundingClientRect().width;
+    return { misaligned, paired, hintBelow, authSpread: auths.length > 1 ? Math.max(...auths) - Math.min(...auths) : 0, auths: auths.length, used };
+  });
+  ok(r.paired > 0 && r.misaligned === 0, `${label}：並排欄位的下拉選單都在同一條線上（${r.paired} 排）`);
+  ok(r.hintBelow, `${label}：並排欄位的說明在選單下面`);
+  ok(r.auths >= 2 && r.authSpread <= 2, `${label}：帳號卡的「登入／登出」那一排對齊（差 ${r.authSpread}px）`);
+  ok(r.used > 0.9, `${label}：子代理分身卡分滿一整排（用了 ${Math.round(r.used * 100)}%）`);
+  await ctx.close();
+}
+
+async function checkDashLayout(url, label) {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const page = await ctx.newPage();
+  await page.goto(url, { waitUntil: "domcontentloaded" });
+  await sleep(1500);
+  const r = await page.evaluate(() => {
+    const b = (q) => document.querySelector(q)?.getBoundingClientRect();
+    const st = b("#status"), md = b("#modes");
+    const h = [...document.querySelectorAll("#mspanel .md-doc > .md-h")].slice(1).map((e) => { const c = getComputedStyle(e); return parseFloat(c.marginTop) > parseFloat(c.marginBottom); });
+    const li = [...document.querySelectorAll(".pmlog li li")].map((e) => parseFloat(getComputedStyle(e).paddingLeft));
+    return { pills: st && md && md.width ? Math.abs(st.top - md.top) <= 2 : true, heads: h.length ? h.every(Boolean) : null, nested: li.length ? Math.max(...li) : 0, nli: li.length };
+  });
+  ok(r.pills, `${label}：上方的狀態膠囊排成一排`);
+  ok(r.heads !== false, `${label}：成果說明的小標題上面空得比下面多${r.heads === null ? "（這次沒有小標題）" : ""}`);
+  ok(r.nested === 0, `${label}：PM 對話框裡的清單項目不套對話泡泡的內距（${r.nli} 項）`);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await sleep(700);
+  const m = await page.evaluate(() => { const a = document.querySelector("#card-lead").getBoundingClientRect(), c = document.querySelector("#card-coder").getBoundingClientRect(), g = document.querySelector(".gauge-wrap").getBoundingClientRect(); return { same: Math.abs(a.top - c.top) <= 2 && c.left >= a.right - 1, gx: Math.abs((g.left + g.right) / 2 - innerWidth / 2), gTop: g.bottom <= a.top + 1 }; });
+  ok(m.same, `${label}：手機上兩位 AI 並排`);
+  ok(m.gx <= 24 && m.gTop, `${label}：手機上回合儀表在兩位 AI 上面、置中（偏 ${Math.round(m.gx)}px）`);
+  await ctx.close();
+}
+
 /** 啟動頁在手機寬度：「開始」是最大顆、自己一整排 */
 async function checkLauncherNarrow(url, label) {
   const ctx = await browser.newContext({ viewport: { width: 375, height: 812 } });
@@ -264,6 +341,8 @@ try {
     ok(await L.page.$eval("#prd-box", (box) => !box.classList.contains("fold") || getComputedStyle(box.querySelector(".seg")).display === "none"), `${lang}：PRD 收起時不露出「編輯／排版預覽」`);
     await sweep(L, `${lang}-launcher`);
     await checkLauncherNarrow(url, `${lang}：啟動頁`);
+    await checkLauncherLayout(url, `${lang}：啟動頁`);
+    await noSideScroll(url, `${lang}：啟動頁`, "#start");
 
     // 按「開始」：用假 AI 跑（測試時把請求加上 mock）
     await L.page.goto(url, { waitUntil: "domcontentloaded" });
@@ -328,6 +407,8 @@ try {
     ok(await D.page.$$eval(".turn .rawbtn", (els) => els.every((el) => getComputedStyle(el).position === "absolute")), `${lang}：每一棒的「原文」鈕在右上角`);
     // 冷卻和繼續：不在階段成果時才有；這裡只檢查按鈕存在
     await checkNarrow(dashUrl, `${lang}：儀表板`);
+    await checkDashLayout(dashUrl, `${lang}：儀表板`);
+    await noSideScroll(dashUrl, `${lang}：儀表板`);
     await sweep(D, `${lang}-dashboard`);
 
     // ── 結案：按下去馬上有進度，做好自動下載 PDF ──
