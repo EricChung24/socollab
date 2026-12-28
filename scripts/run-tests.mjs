@@ -9,7 +9,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const SUITES = ["test-server", "test-sfx", "test-smoke", "test-stop", "test-v14", "test-v17", "test-v18", "test-v19", "test-v20", "test-v22", "test-v23", "test-v24", "test-v25", "test-v26", "test-v28", "test-v29", "test-v30", "test-v31", "test-v32", "test-v33", "test-v34", "test-v35", "test-close", "check-timeouts", "test-colors", "test-pagejs", "test-landing"];
+const SUITES = ["test-server", "test-sfx", "test-smoke", "test-stop", "test-v14", "test-v17", "test-v18", "test-v19", "test-v20", "test-v22", "test-v23", "test-v24", "test-v25", "test-v26", "test-v28", "test-v29", "test-v30", "test-v31", "test-v32", "test-v33", "test-v34", "test-v35", "test-v36", "test-close", "check-timeouts", "test-colors", "test-pagejs", "test-landing"];
 // 跑比較久的先開始，整體比較早做完（只影響開始的順序，結果還是照上面的順序列）
 const SLOW_FIRST = ["test-close", "test-v20", "test-v30", "test-v25", "test-v26", "test-v28", "test-smoke", "test-v29", "test-v17", "test-v24", "test-v19", "test-v31"];
 // 這幾組會實際計時、比兩種做法誰比較快，和別組搶 CPU 時會量不準，所以等其他組都跑完再自己跑
