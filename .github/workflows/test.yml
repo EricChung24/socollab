@@ -21,6 +21,8 @@ jobs:
   #   test    假 AI 跑完整流程（含結案、PDF）＋英文模式
   #   browser 開真的瀏覽器把每一個按鈕都按一次
   # 兩個都要在 Windows、macOS、Linux 上過。
+  # macOS 例外：GitHub 的 Mac 機器常常排不到（排 15 分鐘沒拿到就被取消），
+  # 所以 Mac 只開一台，在 test 工作裡接著跑中英文兩輪的按鈕測試。
   test:
     name: ${{ matrix.os }} · Node ${{ matrix.node }}
     runs-on: ${{ matrix.os }}
@@ -55,6 +57,25 @@ jobs:
       - name: English mode
         if: ${{ !cancelled() }}
         run: node scripts/test-english.mjs
+      # 只有 macOS：同一台機器接著把每一個按鈕都按一次（中文、英文兩輪）
+      - name: Install a browser for the click-every-button test (macOS)
+        if: ${{ !cancelled() && runner.os == 'macOS' }}
+        run: |
+          npm i --no-save --no-audit --no-fund playwright@1.66.1
+          npx playwright install chromium
+      - name: Click every button (macOS, Chinese and English)
+        if: ${{ !cancelled() && runner.os == 'macOS' }}
+        run: node scripts/test-browser.mjs
+        env:
+          COLLAB_REQUIRE_BROWSER: "1"
+          COLLAB_BROWSER_LANGS: zh,en
+      - name: Keep screenshots when something fails (macOS)
+        if: ${{ failure() && runner.os == 'macOS' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: screenshots-${{ matrix.os }}-node${{ matrix.node }}
+          path: test-artifacts/
+          if-no-files-found: ignore
 
   browser:
     name: click every button (${{ matrix.lang }}) · ${{ matrix.os }} · Node ${{ matrix.node }}
@@ -63,7 +84,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
+        os: [windows-latest, ubuntu-latest] # macOS 在上面的 test 工作裡跑
         node: [20]
         lang: [zh, en] # 中文、英文兩輪分開同時跑，每一輪還是把每個按鈕都按一次
         include:
