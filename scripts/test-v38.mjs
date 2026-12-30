@@ -79,8 +79,12 @@ const waitGone = async (pid, ms = 8000) => { const t0 = Date.now(); while (alive
 // ── 2. 停止時拿不到程序清單 ──
 {
   const { ProcTree, listProcsFor } = await import("../lib/proctree.mjs");
-  const m = await listProcsFor([process.pid, 2147483000]);
-  ok(m instanceof Map && m.get(process.pid) === process.ppid && !m.has(2147483000), "2 只查幾個號碼：查得到自己的上司，不在的號碼不列");
+  // 一個已經結束的程序號碼（不在了）
+  const gone = sleeper();
+  gone.kill();
+  await new Promise((r) => gone.on("close", r));
+  const m = await listProcsFor([process.pid, gone.pid]);
+  ok(m instanceof Map && m.get(process.pid) === process.ppid && !m.has(gone.pid), "2 只查幾個號碼：查得到自己的上司，不在的號碼不列");
 
   // 名單上記著一個號碼，但它現在是別的程式（上司不一樣）
   const root = sleeper({ detached: !isWin });
@@ -119,7 +123,7 @@ const waitGone = async (pid, ms = 8000) => { const t0 = Date.now(); while (alive
   const missing = path.join(tmp, "no-such-codex");
   const r = await collab(["account", "login", "codex", "personal", "--device-auth"], { env: { COLLAB_CODEX_BIN: missing } });
   ok(!/參數有誤|Invalid options/.test(r.out), "3 account login codex personal --device-auth：不再報「參數有誤」");
-  ok(/找不到/.test(r.out), "3 有走到登入那一步（這裡故意給一個不存在的 codex）");
+  ok(/登入 Codex：帳號「personal」/.test(r.out), "3 有走到登入那一步（這裡故意給一個不存在的 codex）");
   const r2 = await collab(["account", "login", "claude", "work", "--console"], { env: { COLLAB_CLAUDE_BIN: missing } });
   ok(!/參數有誤|Invalid options/.test(r2.out), "3 account login claude work --console：不再報「參數有誤」");
   if (!isWin) {
