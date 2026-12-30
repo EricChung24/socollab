@@ -4,6 +4,17 @@
 
 What changed in each SoCollab version, newest first. For installing and using it, see the [README](README.en.md).
 
+## v0.38.0
+
+Bug fixes: the 5 medium bugs found in the December 27 code audit are fixed.
+
+- **A typo in `agents.json` no longer wipes your custom AIs**: if a hand edit left `agents.json` unreadable (say, a missing comma), the next `agent add` or an add on the launcher overwrote the whole file with only the new entry. Now, when the file can't be read, adding and removing don't write anything and say "fix or delete it, then try again"; `agent list` and starting a run warn too. Entries this version doesn't understand (for example a name that breaks the rules) are kept as they are when saving, instead of being dropped silently.
+- **Stop no longer risks closing your other programs**: on stop, SoCollab first checks which processes the AI started. When that check timed out (common on Windows), it used to close every number on its old list, so a number reused by another program could get closed. Now it checks just the numbers on the list and closes only those whose parent still matches; if even that check fails, it closes only the AI itself and leaves the list alone.
+- **`account login codex <name> --device-auth` works**: this command from the help text (and Claude's `--console`) used to exit with "Invalid options". Now Codex shows an address and a code, so you can sign in on a computer with no browser. Account names can no longer start with `-`.
+- **Direct really doesn't stop to ask you when quota runs out**: with only one AI on the team (say, Claude plans and builds) and no other account, running out of quota used to stop and wait for your pick. Now another AI installed on your computer takes over; if there's none, it tries the same AI again after 10 minutes, up to 3 times, then ends the run so you can continue with `--resume` once the quota is back. Each step is listed under "decided for you". The PRD line still asks you as before.
+- **Sub-agents can't change the main folder through a link**: if the project had a link (symlink) pointing back into the project by absolute path, a sub-agent's copy used to keep it as is, so writing through it went straight into the main folder and skipped the merge and owner checks. Now the copy's link points to the copy's own file, so changes still go through the merge.
+- New `scripts/test-v38.mjs`: runs each of the five for real (a broken `agents.json` stays byte-for-byte the same, other programs survive a stop when the process list can't be read, `--device-auth` really reaches Codex, Direct doesn't stop with only one AI on the team, and a sub-agent writing through a link doesn't touch the main folder).
+
 ## v0.37.0
 
 Layout clean-up: only spacing, alignment, hierarchy and grouping changed. Colors, logo, pixel characters, frosted glass and motion stay as they were.

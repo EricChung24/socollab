@@ -15,10 +15,10 @@ import os from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { ROLE_LABEL, runClaude, runCodex, runCustom, runGemini, runMock } from "./lib/agents.mjs";
-import { BUILTIN_AI, consoleColor, isCustom, loadAgents, mergeAgents, parseAgentSpec } from "./lib/custom-agents.mjs";
+import { BUILTIN_AI, consoleColor, isCustom, mergeAgents, parseAgentSpec, readAgentsFile } from "./lib/custom-agents.mjs";
 import { killAllRunning } from "./lib/proctree.mjs";
 import { extractText } from "./lib/docread.mjs";
-import { binFor } from "./lib/launch.mjs";
+import { binFor, resolveLauncher } from "./lib/launch.mjs";
 import { KEY_AGENTS, addSecret, getKey, readAuth } from "./lib/keystore.mjs";
 import { looksOutOfQuota, resetHint } from "./lib/quota.mjs";
 import { MOCK_SHOT_JPG, checkSite, describeTarget, loadPlaywright, shotPath, siteSummary } from "./lib/sitecheck.mjs";
@@ -327,6 +327,9 @@ try {
       "smart-merge": { type: "boolean", default: false },
       secure: { type: "boolean", default: false },
       "max-per-ai": { type: "string", default: "3" },
+      // 只給 account login 用：Codex 在沒有瀏覽器的地方登入（--device-auth）、Claude 用 Console 帳號登入（--console）
+      "device-auth": { type: "boolean", default: false },
+      console: { type: "boolean", default: false },
       port: { type: "string", default: "7788" },
       "no-dashboard": { type: "boolean", default: false },
       "no-versions": { type: "boolean", default: false },
@@ -420,6 +423,7 @@ if (positionals[0] === "account") {
   const colorOn = process.stdout.isTTY && !process.env.NO_COLOR;
   process.exit(await runAccountCli(positionals.slice(1), {
     accounts,
+    flags: { deviceAuth: Boolean(v["device-auth"]), console: Boolean(v.console) },
     bins: { claude: binFor("claude"), codex: binFor("codex"), gemini: binFor("gemini") },
     color: (code, text) => (colorOn ? `${code}${text}\x1b[0m` : text),
   }));
@@ -529,7 +533,9 @@ for (const spec of v.agent ?? []) {
   }
   extraAgents.push(a);
 }
-const CUSTOM = mergeAgents(loadAgents(), extraAgents);
+const savedAgents = readAgentsFile();
+if (savedAgents.error) console.error(L(`⚠ 自訂 AI：${savedAgents.error.zh}，這次先不用登記的自訂 AI（檔案沒被改動）`, `⚠ Custom AIs: ${savedAgents.error.en}; saved custom AIs aren't used this run (the file wasn't changed)`));
+const CUSTOM = mergeAgents(savedAgents.list, extraAgents);
 const ALL_AI = [...AI_NAMES, ...CUSTOM.map((a) => a.name)]; // 能上場的全部 AI
 const wCount = (x) => Math.min(MAX_WORKERS, Math.max(0, Number.parseInt(x, 10) || 0));
 const workerPlan = AI_NAMES.some((n) => v[`${n.toLowerCase()}-workers`] != null) ? Object.fromEntries(AI_NAMES.map((n) => [n, wCount(v[`${n.toLowerCase()}-workers`])])) : null;
@@ -1868,6 +1874,7 @@ async function runTurn(agent, role, prompt, round) {
     console.error(c(DIM, `詳細紀錄：${logFile}`));
     await finish("failed", "✖ 這一棒失敗了。修好問題（例如登入）後，可以用 --resume 從這一棒重新開始。");
   }
+  delete directQuotaWaits[agent.name]; // 這一棒成功：額度等待次數重新算
   if (role === "plan" || role === "review") updateTasks(res.text, `${agent.name}${ROLE_LABEL[role]}`);
   return { text: res.text, approved, testBlocked, dt };
 }
@@ -2201,6 +2208,27 @@ function applySwitchBack() {
   console.log(c("\x1b[32m", `↩ 換回 ${name}：規劃/審查 ${lead.name}、實作 ${coder.name}`));
   appendFileSync(logMd, L(`\n> 換回 ${name}：規劃/審查 ${lead.name}、實作 ${coder.name}\n`, `\n> Switched back to ${name}: plan/review ${lead.name}, build ${coder.name}\n`), "utf8");
 }
+// 直接做：沒人可換時等一下再試，同一位 AI 最多等 3 次，之後結束這次任務（不會停下來問你）
+const directQuotaWaits = {};
+const DIRECT_QUOTA_TRIES = 3;
+/** 這次沒上場、但電腦上找得到的 AI（直接做時隊伍裡沒人可換才用）。
+ *  模擬模式當作都有裝；COLLAB_MOCK_MISSING=Codex,Gemini 只給測試用，假裝這幾位沒裝 */
+function installedOutside(options, team) {
+  const missing = new Set(String(process.env.COLLAB_MOCK_MISSING ?? "").split(",").map((x) => x.trim()).filter(Boolean));
+  for (const o of options) {
+    if (!o.id.startsWith("other:")) continue;
+    const name = o.id.slice(6);
+    if (team.includes(name) || !AI_NAMES.includes(name)) continue;
+    if (v.mock) {
+      if (!missing.has(name)) return o.id;
+      continue;
+    }
+    try {
+      if (resolveLauncher(binFor(name.toLowerCase())).file) return o.id;
+    } catch {}
+  }
+  return null;
+}
 async function quotaGate(agent, role, n, res) {
   const reset = resetHint(`${res.error ?? ""}\n${res.text ?? ""}`);
   const options = quotaOptions(agent);
@@ -2209,8 +2237,28 @@ async function quotaGate(agent, role, n, res) {
   if (v["auto-switch"] || isDirect()) {
     const team = teamNames();
     decision = options.find((o) => o.id.startsWith("account:"))?.id ?? options.find((o) => o.id.startsWith("other:") && team.includes(o.id.slice(6)))?.id ?? null;
+    // 直接做不停下來問你：隊伍裡沒人可換時，改找這次沒上場、但電腦上有裝的 AI
+    if (!decision && isDirect()) decision = installedOutside(options, team);
     if (decision) console.log(c(DIM, `   ${v["auto-switch"] ? "--auto-switch" : L("直接做", "Direct")}：自動選「${options.find((o) => o.id === decision).label}」`));
     if (decision && !v["auto-switch"]) autoDecide(L(`${agent.name} 沒額度，自動選「${options.find((o) => o.id === decision).label}」`, `${agent.name} ran out of quota; picked "${options.find((o) => o.id === decision).label}" automatically`));
+    // 還是沒人可換：直接做時等一陣子再試同一位，不問你；等了 3 次還是沒額度就結束（之後可以 --resume）
+    if (!decision && isDirect()) {
+      const tries = (directQuotaWaits[agent.name] = (directQuotaWaits[agent.name] ?? 0) + 1);
+      if (tries > DIRECT_QUOTA_TRIES) {
+        autoDecide(L(`${agent.name} 等了 ${DIRECT_QUOTA_TRIES} 次還是沒額度，也沒有別的 AI 可以接手，先結束這次任務`, `${agent.name} was still out of quota after ${DIRECT_QUOTA_TRIES} waits and no other AI could take over, so this run ends here`));
+        await finish("failed", L(`✖ ${agent.name} 沒有額度，也沒有別的 AI 可以接手。額度回來後（${reset ? `大約 ${reset}` : "看 AI 的提示"}），用 --resume 從這一棒接著做。`, `✖ ${agent.name} is out of quota and no other AI can take over. Once the quota is back (${reset ? `around ${reset}` : "see the AI's message"}), continue from this turn with --resume.`));
+      }
+      // COLLAB_QUOTA_WAIT_MS 只給測試縮短等待用（平常 10 分鐘）
+      const waitMs = Number(process.env.COLLAB_QUOTA_WAIT_MS) || 10 * 60 * 1000;
+      const mins = Math.max(1, Math.round(waitMs / 60000));
+      autoDecide(L(`${agent.name} 沒額度，也沒有別的 AI 可以接手：等 ${mins} 分鐘再試（第 ${tries} 次，最多 ${DIRECT_QUOTA_TRIES} 次）`, `${agent.name} ran out of quota and no other AI can take over: trying again in ${mins} min (wait ${tries} of ${DIRECT_QUOTA_TRIES})`));
+      const until = Date.now() + waitMs;
+      while (Date.now() < until && !stopper.signal.aborted) {
+        pollControlFiles();
+        await new Promise((r) => setTimeout(r, Math.min(400, Math.max(1, until - Date.now()))));
+      }
+      decision = stopper.signal.aborted ? "stop" : "retry";
+    }
   }
   if (!decision) {
     quotaAsk = { n, agent: agent.name, role, reset, options, at: new Date().toISOString() };
